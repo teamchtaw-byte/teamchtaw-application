@@ -10,6 +10,7 @@ import type { AddressInfo } from "node:net";
 import { PrismaService } from "../src/prisma/prisma.module";
 import { FirebaseIdentity } from "../src/auth/firebase.service";
 import { configureApp } from "../src/bootstrap";
+import { MEDIA_STORAGE, PostgresMediaStorage } from "../src/uploads/storage.module";
 
 describe("Firebase bridge with isolated PostgreSQL, HTTP and Socket.IO", () => {
   let app: INestApplication, db: PrismaService, base: string;
@@ -40,7 +41,10 @@ describe("Firebase bridge with isolated PostgreSQL, HTTP and Socket.IO", () => {
         if (boundUid !== uid || time !== authTime || revoked) throw new UnauthorizedException();
         return { email, emailVerified: verified };
       },
-    }).compile();
+    })
+      // Le stockage par défaut est le disque ; ce test vérifie la photo dans `StoredMedia`.
+      .overrideProvider(MEDIA_STORAGE).useFactory({ factory: (db: PrismaService) => new PostgresMediaStorage(db), inject: [PrismaService] })
+      .compile();
     app = configureApp(module.createNestApplication({ bodyParser: false, logger: false }));
     await app.listen(0, "127.0.0.1"); db = app.get(PrismaService);
     await db.user.create({ data: { id: adminUid, firebaseUid: adminUid, email: adminEmail, firstName: "Test", lastName: "Admin", passwordHash: "unused-isolated-fixture", role: "ADMIN", status: "APPROVED" } });
@@ -52,7 +56,8 @@ describe("Firebase bridge with isolated PostgreSQL, HTTP and Socket.IO", () => {
   const headers = () => ({ Authorization: `Bearer ${accessToken}` });
   it("rejects a new registration without a photo while preserving the absence of an app account", async () => {
     const response = await api().post("/api/v1/auth/firebase").send({ idToken, firstName: "Firebase", lastName: "Test", proposedEstablishmentName: "Firebase school", phone: "+21620123456" }).expect(400);
-    expect(response.body.message).toBe("La photo de profil est obligatoire pour créer votre compte.");
+    // Le filtre d'erreurs renvoie la réponse Nest imbriquée dans `message` (voir docs/API.md).
+    expect(response.body.message.message).toBe("La photo de profil est obligatoire pour créer votre compte.");
     expect(await db.user.findUnique({ where: { email } })).toBeNull();
   });
   it("registers a pending identity without exposing any password or Firebase UID", async () => {

@@ -37,7 +37,7 @@ describe("Final session audit: real HTTP and PostgreSQL", () => {
       startsAt: new Date(Date.now() - (6 - index * 2) * 3600000), endsAt: new Date(Date.now() - (5 - index * 2) * 3600000),
     } });
   };
-  const mark = async (id: string, status: "PRESENT" | "ABSENT", firstOnly = false) => {
+  const mark = async (id: string, status: "PRESENT" | "ABSENT", _firstOnly = false) => {
     const poll = await db.poll.findUniqueOrThrow({ where: { id }, include: { options: { orderBy: { position: "asc" } }, participants: { where: { userId: student.id }, include: { marks: true } } } });
     const person = poll.participants[0]!;
     const options = poll.options.slice(0, 1);

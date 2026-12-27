@@ -35,7 +35,7 @@ export function useMediaGallery(groupId: string) {
     if (!current || !valid(current)) return;
     if (refreshing.current) { refreshAgain.current = true; return; }
     refreshing.current = true;
-    try {
+    const pass = async () => {
       const next = await mediaService.summary(groupId, current.controller.signal);
       if (!valid(current)) return;
       setSummary({ ...next, items: next.items.filter(item => !removed.current.has(item.id)) }); setError(false);
@@ -45,12 +45,14 @@ export function useMediaGallery(groupId: string) {
       } else if (pagination.current.open && pagination.current.started) {
         headDirty.current = true;
       }
-    } catch (reason) { if (valid(current)) fail(reason); }
-    finally {
-      if (valid(current)) {
-        refreshing.current = false;
-        if (refreshAgain.current) { refreshAgain.current = false; queueMicrotask(() => void refresh()); }
-      }
+    };
+    try {
+      do {
+        refreshAgain.current = false;
+        try { await pass(); } catch (reason) { if (valid(current)) fail(reason); }
+      } while (refreshAgain.current && valid(current));
+    } finally {
+      if (valid(current)) refreshing.current = false;
     }
   }, [groupId, valid, fail]);
   const loadMore = useCallback(async () => {

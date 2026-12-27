@@ -15,19 +15,20 @@ import styles from "./shared-media.module.css";
 export function SharedMoments({ groupId, name }: { groupId: string; name: string }) {
   const { t, locale } = useCopy();
   const gallery = useMediaGallery(groupId);
+  const { loadMore } = gallery;
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<SharedMedia | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const photoTrigger = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
-    if (open && !gallery.items.length && !gallery.loading && !gallery.error && gallery.hasMore) void gallery.loadMore();
-  }, [open, gallery.items.length, gallery.loading, gallery.error, gallery.hasMore, gallery.loadMore]);
+    if (open && !gallery.items.length && !gallery.loading && !gallery.error && gallery.hasMore) void loadMore();
+  }, [open, gallery.items.length, gallery.loading, gallery.error, gallery.hasMore, loadMore]);
   const items = open ? gallery.items : gallery.summary?.items ?? [];
   const index = selected ? items.findIndex(item => item.id === selected.id) : -1;
   const current = selected && items.find(item => item.id === selected.id);
   useEffect(() => {
-    if (open && selected && index >= items.length - 3 && gallery.hasMore && !gallery.loading && !gallery.error) void gallery.loadMore();
-  }, [open, selected, index, items.length, gallery.hasMore, gallery.loading, gallery.error, gallery.loadMore]);
+    if (open && selected && index >= items.length - 3 && gallery.hasMore && !gallery.loading && !gallery.error) void loadMore();
+  }, [open, selected, index, items.length, gallery.hasMore, gallery.loading, gallery.error, loadMore]);
   if (gallery.denied) return <p role="alert">{t(mediaCopy.denied)}</p>;
   return <section className={styles.preview} aria-label={t(mediaCopy.moments)}>
     <div className={styles.heading}><h3>{t(mediaCopy.moments)}</h3>{gallery.summary && <span className={styles.count}>{photoCount(gallery.summary.total, locale)}</span>}

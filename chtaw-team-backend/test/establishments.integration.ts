@@ -47,11 +47,12 @@ describe("Independent administrator establishment CRUD (isolated PostgreSQL)", (
     expect(Object.keys(created.body).sort()).toEqual(["id", "name"]);
     expect(created.body.name).toBe(name);
     const list = await api().get(endpoint).set(auth()).expect(200);
-    expect(list.body).toContainEqual({ id, name });
-    expect((await api().get(`${endpoint}/${id}`).set(auth()).expect(200)).body).toEqual({ id, name });
+    expect(list.body).toContainEqual({ id, name, linkedAccounts: 0 });
+    expect((await api().get(`${endpoint}/${id}`).set(auth()).expect(200)).body).toEqual({ id, name, linkedAccounts: 0 });
     const renamed = `${name} Renommé`;
     expect((await api().patch(`${endpoint}/${id}`).set(auth()).send({ name: ` ${renamed} ` }).expect(200)).body).toEqual({ id, name: renamed });
-    await api().delete(`${endpoint}/${id}`).set(auth()).expect(204);
+    // La suppression renvoie le nombre de comptes détachés (aucun ici) avec un 200.
+    expect((await api().delete(`${endpoint}/${id}`).set(auth()).expect(200)).body).toEqual({ detachedAccounts: 0 });
     await api().get(`${endpoint}/${id}`).set(auth()).expect(404);
     await api().patch(`${endpoint}/${id}`).set(auth()).send({ name }).expect(404);
     await api().delete(`${endpoint}/${id}`).set(auth()).expect(404);

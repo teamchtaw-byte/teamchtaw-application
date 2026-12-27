@@ -30,7 +30,6 @@ export function InstallationVideo() {
   }, [animated, paused]);
   return <>
     <div className={styles.backdrop} aria-hidden="true">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/images/auth-motion-poster.webp" alt="" className={styles.video} width={768} height={1280} fetchPriority="high" />
       {animated && <video ref={ref} className={styles.video} autoPlay muted loop playsInline preload="metadata"
         poster="/images/auth-motion-poster.webp" tabIndex={-1} onError={() => setFailed(true)}>

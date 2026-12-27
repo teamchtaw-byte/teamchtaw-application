@@ -110,7 +110,8 @@ describe("Collaborateurs : parcours et isolation transactionnelle", () => {
     await api().get("/api/v1/admin/stats").set(auth(friend)).expect(401);
     expect((await db.poll.findUniqueOrThrow({ where: { id: sharedPoll.id } })).authorId).toBe(adminId);
     expect(await db.message.count({ where: { id: sharedMessage.id } })).toBe(1);
-    expect((await db.user.findUniqueOrThrow({ where: { id: created.user.id } })).disabledAt).not.toBeNull();
+    // La suppression d'un administrateur invité est définitive ; ses contenus partagés restent chez l'administrateur principal.
+    expect(await db.user.findUnique({ where: { id: created.user.id } })).toBeNull();
     await api().delete(`/api/v1/polls/${sharedPoll.id}`).set(auth()).expect(204);
     expect(await db.user.count({ where: { id: adminId } })).toBe(1);
   });

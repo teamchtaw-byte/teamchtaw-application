@@ -27,6 +27,7 @@ interface Ack {
 }
 describe("API réelle PostgreSQL et Socket.IO", () => {
   let app: INestApplication;
+  let limiter = new ThrottlerStorageService();
   let db: PrismaService;
   let base: string;
   let uploadDir: string;
@@ -89,7 +90,10 @@ describe("API réelle PostgreSQL et Socket.IO", () => {
     uploadDir = await mkdtemp(join(process.cwd(), ".test-uploads-"));
     process.env.UPLOAD_DIR = uploadDir;
     const { AppModule } = await import("../src/app.module");
-    const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    // Compteur de débit remplaçable : chaque test repart avec un budget de requêtes neuf (inscriptions limitées à 5/min).
+    const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(ThrottlerStorage).useValue({ increment: (...args: Parameters<ThrottlerStorageService["increment"]>) => limiter.increment(...args) })
+      .compile();
     app = configureApp(module.createNestApplication({ bodyParser: false, logger: false }));
     db = app.get(PrismaService);
     // Exact database name is checked above. This test database contains disposable fixtures only.
@@ -117,8 +121,13 @@ describe("API réelle PostgreSQL et Socket.IO", () => {
       await api().post("/api/v1/auth/login").send({ email: adminUser.email, password }).expect(200)
     ).body as Session;
   });
+  beforeEach(() => {
+    limiter.onApplicationShutdown();
+    limiter = new ThrottlerStorageService();
+  });
   afterAll(async () => {
     for (const client of clients) client.disconnect();
+    limiter.onApplicationShutdown();
     if (app) await app.close();
     if (
       uploadDir &&
@@ -239,7 +248,8 @@ describe("API réelle PostgreSQL et Socket.IO", () => {
     const email = `missing-photo-${randomUUID()}@integration.test`;
     const response = await api().post("/api/v1/auth/register")
       .send({ email, password, firstName: "Missing", lastName: "Photo", proposedEstablishmentName: "Integration school", phone: "+21620123456" }).expect(400);
-    expect(response.body.message).toBe("La photo de profil est obligatoire pour créer votre compte.");
+    // Le filtre d'erreurs renvoie la réponse Nest imbriquée dans `message` (voir docs/API.md).
+    expect(response.body.message.message).toBe("La photo de profil est obligatoire pour créer votre compte.");
     expect(await db.user.findUnique({ where: { email } })).toBeNull();
   });
   it("inscrit un compte en attente sans renvoyer son hash", async () => {
@@ -695,7 +705,8 @@ describe("API réelle PostgreSQL et Socket.IO", () => {
     await db.groupMember.create({ data: { userId: target.id, groupId: secondId } });
     // Each fixture login uses the official HTTP route and a separate test request budget.
     const login = async () => {
-      app.get<ThrottlerStorageService>(ThrottlerStorage).onApplicationShutdown();
+      limiter.onApplicationShutdown();
+      limiter = new ThrottlerStorageService();
       return (await api().post("/api/v1/auth/login").send({ email: target.email, password }).expect(200)).body as Session;
     };
     const first = await login(), second = await login();

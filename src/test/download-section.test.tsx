@@ -51,7 +51,8 @@ describe("DownloadSection", () => {
   it("links to the local PWA installation page during development", () => {
     const section = renderSection("http://127.0.0.1:3001/install");
     expect(section.querySelector("a")).toHaveAttribute(
-      "href", "http://127.0.0.1:3001/install?lang=fr",
+      "href",
+      "http://127.0.0.1:3001/install?lang=fr",
     );
   });
 });

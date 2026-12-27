@@ -17,6 +17,7 @@ import { BRAND } from "@/lib/site";
 import { SiteLanguageProvider, useSiteCopy } from "@/lib/site-language";
 import type { SiteLanguage } from "@/lib/site-copy";
 import { LanguageSelect } from "@/components/site/LanguageSelect";
+import { InAppBrowserNotice } from "@/components/site/InAppBrowserNotice";
 
 function NotFoundComponent() {
   const { t } = useSiteCopy();
@@ -168,6 +169,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <InAppBrowserNotice />
       <Toaster theme="dark" richColors position="top-center" />
     </QueryClientProvider>
   );

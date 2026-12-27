@@ -1,6 +1,7 @@
 export const BRAND = "Team Chtaw";
 // Public showcase origin, independent of the protected mobile configuration.
-export const SITE_URL = new URL(import.meta.env["VITE_SITE_URL"] || "https://teamchtaw.com/").origin;
+export const SITE_URL = new URL(import.meta.env["VITE_SITE_URL"] || "https://teamchtaw.com/")
+  .origin;
 export const FOOTER_CONTACT = {
   email: "Teamchtaw@gmail.com",
   phone: "+216 56 322 399",

@@ -11,7 +11,8 @@ export const siteEnglish: Record<string, string> = {
   "Fermer le menu": "Close menu",
   "Team Chtaw — Accueil": "Team Chtaw — Home",
   "Votre coach": "Your coach",
-  "Enseignant d’éducation physique et sportive, préparateur physique et entraîneur de gymnastique artistique, spécialisé depuis 6 ans dans la préparation au bac sport et aux épreuves physiques des concours.": "Physical education teacher, fitness coach, and artistic gymnastics coach, specializing for six years in bac sport preparation and physical entrance exams.",
+  "Enseignant d’éducation physique et sportive, préparateur physique et entraîneur de gymnastique artistique, spécialisé depuis 6 ans dans la préparation au bac sport et aux épreuves physiques des concours.":
+    "Physical education teacher, fitness coach, and artistic gymnastics coach, specializing for six years in bac sport preparation and physical entrance exams.",
   "Un coach": "A coach",
   "dédié à": "focused on",
   "votre réussite": "your success",
@@ -127,7 +128,9 @@ export function translateSite(
 export function localizedInstallUrl(value: string, language: SiteLanguage) {
   try {
     const url = new URL(value);
-    const localDevelopment = import.meta.env.DEV && url.protocol === "http:" &&
+    const localDevelopment =
+      import.meta.env.DEV &&
+      url.protocol === "http:" &&
       ["127.0.0.1", "localhost"].includes(url.hostname);
     if (url.protocol !== "https:" && !localDevelopment) return "";
     url.searchParams.set("lang", language);

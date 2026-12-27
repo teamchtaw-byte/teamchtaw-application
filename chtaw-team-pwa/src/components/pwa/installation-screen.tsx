@@ -62,7 +62,6 @@ export function InstallationScreen({ available }: { available: boolean }) {
       <section className={styles.card} aria-label={t("Installer Team Chtaw")}>
         <div className={styles.appIdentity}>
           {/* This is the icon declared by this PWA's manifest. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icons/app-v3-192.png" width={56} height={56} alt="" />
           <div><h2>Team Chtaw</h2><p>{t("Votre communauté, en un geste.")}</p></div>
         </div>

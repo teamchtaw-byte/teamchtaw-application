@@ -25,7 +25,8 @@ it.each(["USER", "COLLABORATOR"] as const)("removes the promotional chat card fo
   const { container } = render(<ChatScreen />);
   expect(container.querySelector(".team-card")).toBeNull();
   expect(screen.queryByText("Chaque message nous rapproche.")).toBeNull();
-  expect(screen.getByRole("heading", { name: /Conversations/ })).toBeTruthy();
+  // Les élèves voient l'écran « Accueil » ; les organisateurs gardent « Conversations ».
+  expect(screen.getByRole("heading", { name: role === "USER" ? /Accueil/ : /Conversations/ })).toBeTruthy();
 });
 
 it("opens the current group's member picker and searches by name or email without creating a group", async () => {

@@ -30,6 +30,8 @@ describe("Rotation rehearsal with official logins and Firebase Emulator only", (
     };
   }
   beforeAll(async () => {
+    // Script CommonJS sans types : `require` est voulu ici.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     require("../scripts/test-safety.cjs").assertTestContext();
     process.env.AUTH_PROVIDER = "firebase";
     firebase = initializeApp({ projectId: "demo-chtaw-collaborator" }, "rotation-fixtures");

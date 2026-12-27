@@ -108,6 +108,8 @@ describe("Frontend réel → NestJS → PostgreSQL → Socket.IO", () => {
     vi.unstubAllGlobals();
   });
   it("inscrit via les services frontend et affiche un compte réellement en attente", async () => {
+    // La photo de profil est obligatoire à l'inscription : une vraie image JPEG, traitée par le serveur.
+    const profile = new File([Uint8Array.from(await sharp({ create: { width: 64, height: 64, channels: 3, background: "#aabbcc" } }).jpeg().toBuffer())], "profil.jpg", { type: "image/jpeg" });
     member = await state().register({
       email,
       password,
@@ -115,7 +117,7 @@ describe("Frontend réel → NestJS → PostgreSQL → Socket.IO", () => {
       proposedEstablishmentName: "Lycée Intégration",
       phone: "+21620123456",
       lastName: "Intégration",
-    });
+    }, profile);
     expect(member.status).toBe("PENDING");
     expect(state().session?.mode).toBe("real");
     expect(state().groups).toEqual([]);

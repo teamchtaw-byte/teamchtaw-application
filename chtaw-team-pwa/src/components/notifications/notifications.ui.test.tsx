@@ -211,7 +211,7 @@ describe("Notification center and compact header", () => {
         within(header as HTMLElement).getByRole("button", { name: /Notifications/ }),
       ).toBeTruthy();
       const trigger = header.querySelector("summary")!;
-      expect(trigger.textContent).toBe("mr");
+      expect(trigger.textContent).toBe("su");
       expect(trigger.getAttribute("aria-label")).toContain("Sample");
       expect(trigger.children).toHaveLength(1);
       fireEvent.click(trigger);

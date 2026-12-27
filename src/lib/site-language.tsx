@@ -26,7 +26,9 @@ export function SiteLanguageProvider({
             ? query
             : (initialLanguage ?? (saved === "en" ? "en" : "fr")),
         );
-      } catch {}
+      } catch {
+        /* stockage indisponible (navigation privée) : la langue par défaut reste utilisée */
+      }
     };
     sync();
     setReady(true);
@@ -43,7 +45,9 @@ export function SiteLanguageProvider({
       const url = new URL(location.href);
       url.searchParams.set("lang", value);
       history.replaceState(history.state, "", url);
-    } catch {}
+    } catch {
+      /* stockage indisponible : le choix de langue reste valable pour cette visite */
+    }
   };
   return (
     <SiteLanguageContext.Provider value={{ language, ready, setLanguage: select }}>
