@@ -1,9 +1,9 @@
 import { isSignedOut } from "./session-control";
 import { api, ApiError, type TokenResponse } from "./api-client";
 import type { User, RegistrationInput } from "@/types";
-import { firebaseAuth, firebaseEnabled, emailActionSettings } from "./firebase";
+import { firebaseAuth, firebaseEnabled } from "./firebase";
 import { firebaseErrorCode, registrationError } from "./registration-errors";
-import { createUserWithEmailAndPassword, sendEmailVerification, signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "firebase/auth";
 export const authService = {
   async login(email: string, password: string, remember = true) {
     if (!firebaseEnabled) return api.login<TokenResponse & { user: User }>(email, password, remember);
@@ -37,9 +37,8 @@ export const authService = {
         throw new ApiError(status, message);
       }
     }
+    // Le code de vérification à 6 chiffres est envoyé par le serveur dès l'ouverture de l'écran /verify-email.
     const result = await api.firebaseRegisterWithPhoto<TokenResponse & { user: User }>(await credential.user.getIdToken(true), input, photo);
-    try { await sendEmailVerification(credential.user, emailActionSettings()); }
-    catch { throw new ApiError(503, "Compte créé, mais l’e-mail n’a pas pu être envoyé. Connectez-vous pour demander un nouveau lien."); }
     return result.user;
   },
   me: () => api.request<User>("/auth/me"),

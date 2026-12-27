@@ -129,6 +129,7 @@ model User {
   joinedAt               DateTime                @default(now())
   updatedAt              DateTime                @updatedAt
   sessions               RefreshSession[]
+  emailVerificationCode  EmailVerificationCode?
   createdGroups Group[] @relation("GroupCreator")
   memberships            GroupMember[]
   groupJoinRequests      GroupJoinRequest[]
@@ -622,4 +623,19 @@ model ModerationReport {
   resolvedAt DateTime?
   createdAt DateTime @default(now())
   @@index([status, createdAt, id])
+}
+
+// Code à 6 chiffres envoyé par e-mail pour vérifier l'adresse (remplace le lien Firebase).
+// Seul l'empreinte HMAC du code est stockée ; une ligne par utilisateur, remplacée à chaque envoi.
+model EmailVerificationCode {
+  userId       String   @id @db.Uuid
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash     String   @db.VarChar(64)
+  expiresAt    DateTime
+  attempts     Int      @default(0)
+  sentAt       DateTime @default(now())
+  windowStart  DateTime @default(now())
+  sentInWindow Int      @default(1)
+
+  @@index([expiresAt])
 }
