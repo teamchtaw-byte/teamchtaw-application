@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { ConfigService } from "@nestjs/config";
 import { Reflector } from "@nestjs/core";
-import { ExecutionContext } from "@nestjs/common";
+import { ExecutionContext, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { PrismaService } from "../src/prisma/prisma.module";
 import { AuthService } from "../src/auth/auth.service";
@@ -41,6 +41,16 @@ describe("Firebase server identity", () => {
     getUser.mockResolvedValue({ disabled: false, tokensValidAfterTime: new Date(200000).toISOString(), emailVerified: true });
     await expect(identity.session("uid", 100)).rejects.toThrow();
     await expect(identity.session("uid", 201)).resolves.toMatchObject({ emailVerified: true });
+  });
+  it("répond 503, et non 401, quand Firebase est indisponible (la session reste valable)", async () => {
+    getUser.mockRejectedValue(Object.assign(new Error("network down"), { code: "app/network-error" }));
+    await expect(identity.session("uid", 100)).rejects.toBeInstanceOf(ServiceUnavailableException);
+    getUser.mockRejectedValue(Object.assign(new Error("internal"), { code: "auth/internal-error" }));
+    await expect(identity.session("uid", 100)).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+  it("répond 401 quand l’identité Firebase n’existe plus", async () => {
+    getUser.mockRejectedValue(Object.assign(new Error("gone"), { code: "auth/user-not-found" }));
+    await expect(identity.session("uid", 100)).rejects.toBeInstanceOf(UnauthorizedException);
   });
   it("requires all server credentials before enabling Firebase", () => {
     expect(() => validateEnvironment({ DATABASE_URL: "postgresql://localhost/test", CORS_ORIGINS: "http://localhost:3001", JWT_ACCESS_SECRET: "a".repeat(64), JWT_REFRESH_SECRET: "b".repeat(64), AUTH_PROVIDER: "firebase" })).toThrow("FIREBASE_PROJECT_ID");

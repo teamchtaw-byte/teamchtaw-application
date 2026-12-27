@@ -2,6 +2,7 @@ import { isSignedOut } from "./session-control";
 import { api, ApiError, type TokenResponse } from "./api-client";
 import type { User, RegistrationInput } from "@/types";
 import { firebaseAuth, firebaseEnabled, emailActionSettings } from "./firebase";
+import { firebaseErrorCode, registrationError } from "./registration-errors";
 import { createUserWithEmailAndPassword, sendEmailVerification, signInWithEmailAndPassword, signOut } from "firebase/auth";
 export const authService = {
   async login(email: string, password: string, remember = true) {
@@ -24,10 +25,17 @@ export const authService = {
     }
     let credential;
     try { credential = await createUserWithEmailAndPassword(firebaseAuth(), input.email.trim().toLowerCase(), input.password); }
-    catch {
+    catch (error) {
+      const code = firebaseErrorCode(error);
+      // Seule une adresse déjà connue peut être une inscription interrompue ; toute autre cause est dite telle quelle.
+      if (code !== "auth/email-already-in-use") { const { status, message } = registrationError(code); throw new ApiError(status, message); }
       // Resume an interrupted registration only after proving the Firebase password.
       try { credential = await signInWithEmailAndPassword(firebaseAuth(), input.email.trim().toLowerCase(), input.password); }
-      catch { throw new ApiError(400, "Inscription indisponible. Essayez de vous connecter ou contactez l’administrateur."); }
+      catch (resume) {
+        const resumeCode = firebaseErrorCode(resume);
+        const { status, message } = registrationError(resumeCode === "auth/network-request-failed" || resumeCode === "auth/too-many-requests" ? resumeCode : "auth/email-already-in-use");
+        throw new ApiError(status, message);
+      }
     }
     const result = await api.firebaseRegisterWithPhoto<TokenResponse & { user: User }>(await credential.user.getIdToken(true), input, photo);
     try { await sendEmailVerification(credential.user, emailActionSettings()); }

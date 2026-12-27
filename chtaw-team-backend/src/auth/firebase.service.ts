@@ -112,11 +112,18 @@ export class FirebaseIdentity {
   }
   async session(uid: string | null | undefined, authTime: number | null | undefined) {
     if (!uid || authTime == null) throw new UnauthorizedException("Reconnectez-vous avec Firebase.");
+    let user;
     try {
-      const user = await (await this.client()).getUser(uid);
-      const validAfter = user.tokensValidAfterTime ? Date.parse(user.tokensValidAfterTime) / 1000 : 0;
-      if (user.disabled || authTime < validAfter) throw Error();
-      return user;
-    } catch { throw new UnauthorizedException("Session Firebase révoquée ou indisponible."); }
+      user = await (await this.client()).getUser(uid);
+    } catch (error) {
+      // Identité supprimée : la session n'est plus valable. Toute autre erreur (réseau, quota, panne) est
+      // temporaire : 503, pour que le client garde sa session au lieu de déconnecter l'utilisateur.
+      if ((error as { code?: string })?.code === "auth/user-not-found")
+        throw new UnauthorizedException("Session Firebase révoquée.");
+      throw new ServiceUnavailableException("Service Firebase momentanément indisponible. Réessayez.");
+    }
+    const validAfter = user.tokensValidAfterTime ? Date.parse(user.tokensValidAfterTime) / 1000 : 0;
+    if (user.disabled || authTime < validAfter) throw new UnauthorizedException("Session Firebase révoquée.");
+    return user;
   }
 }

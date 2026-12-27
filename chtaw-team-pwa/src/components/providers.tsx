@@ -4,6 +4,7 @@ import { Toaster } from "sonner";
 import { useCommunity } from "@/stores/community";
 import { api } from "@/services/api-client";
 import { RealtimeService } from "@/services/realtime.service";
+import { canUseRealtime } from "@/features/realtime-eligibility";
 import { BrandLogo } from "@/components/brand-logo";
 import { PwaUpdates } from "@/components/pwa/updates";
 import { PreferenceEffects } from "@/components/preference-effects";
@@ -22,6 +23,8 @@ function SessionProviders({ children }: { children: React.ReactNode }) {
   const { t, error } = useCopy();
   const realtime = useRef<RealtimeService | null>(null);
   const userId = store.session?.userId;
+  // Pas de socket pour un compte non approuvé ou dont l'e-mail n'est pas vérifié : le serveur le refuserait.
+  const realtimeAllowed = canUseRealtime(store.users.find((u) => u.id === userId));
   const groupIds = JSON.stringify(store.groups.map((g) => g.id));
   const previousPath = useRef(pathname);
   useEffect(() => {
@@ -70,7 +73,7 @@ function SessionProviders({ children }: { children: React.ReactNode }) {
     };
   }, []);
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || !realtimeAllowed) return;
     const state = () => useCommunity.getState();
     const connection = new RealtimeService({
       message: (m) => state().receiveMessage(m),
@@ -97,7 +100,7 @@ function SessionProviders({ children }: { children: React.ReactNode }) {
       connection.stop();
       realtime.current = null;
     };
-  }, [userId]);
+  }, [userId, realtimeAllowed]);
   useEffect(() => {
     realtime.current?.setGroups(JSON.parse(groupIds) as string[]);
   }, [groupIds]);

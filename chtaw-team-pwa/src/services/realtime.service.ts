@@ -1,6 +1,7 @@
 import { io, type Socket } from "socket.io-client";
 import { api } from "./api-client";
 import { mediaChanges } from "./media.service";
+import { MAX_SERVER_REJECTIONS, serverRejectionDelay } from "@/features/realtime-eligibility";
 import type { Message, Poll, Group, User } from "@/types";
 export interface RealtimeHandlers {
   notification?: () => void;
@@ -25,6 +26,8 @@ export class RealtimeService {
   private unsubscribeToken?: () => void;
   private reconcileFlight: Promise<void> | null = null;
   private reconcileAgain = false;
+  // Refus consécutifs du serveur sans « session:ready » : au-delà de la limite, on cesse de reconnecter.
+  private serverRejections = 0;
   constructor(
     private handlers: RealtimeHandlers,
     private origin = process.env.NEXT_PUBLIC_SOCKET_URL ?? (process.env.NODE_ENV === "production" ? "" : "http://127.0.0.1:3002"),
@@ -46,9 +49,10 @@ export class RealtimeService {
     });
     this.socket = socket;
     this.unsubscribeToken = api.onToken(() => {
-      if (!this.stopped && !socket.connected && !socket.active) socket.connect();
+      if (!this.stopped && !socket.connected && !socket.active && this.serverRejections < MAX_SERVER_REJECTIONS) socket.connect();
     });
     socket.on("session:ready", () => {
+      this.serverRejections = 0;
       mediaChanges.emit({ reset: true });
       this.joined.clear();
       void this.reconcile()
@@ -84,7 +88,8 @@ export class RealtimeService {
     socket.on("disconnect", (reason) => {
       this.joined.clear();
       this.handlers.status("offline");
-      if (reason === "io server disconnect")
+      if (reason === "io server disconnect") {
+        if (++this.serverRejections > MAX_SERVER_REJECTIONS) return;
         this.timer = setTimeout(() => {
           if (!this.stopped)
             void api
@@ -93,7 +98,8 @@ export class RealtimeService {
                 if (!this.stopped) socket.connect();
               })
               .catch(() => {});
-        }, 300);
+        }, serverRejectionDelay(this.serverRejections));
+      }
     });
     socket.connect();
   }

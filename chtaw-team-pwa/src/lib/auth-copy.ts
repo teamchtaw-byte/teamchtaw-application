@@ -76,5 +76,11 @@ export const authEnglish: Record<string, string> = {
   "Vérifiez votre nom.": "Check your last name.",
   "Inscription impossible. Veuillez réessayer.": "Unable to create your account. Please try again.",
   "Connexion impossible. Vérifiez vos identifiants ou utilisez Mot de passe oublié.": "Unable to sign in. Check your details or use Forgot your password.",
-  "Inscription indisponible. Essayez de vous connecter ou contactez l’administrateur.": "Registration is unavailable. Try signing in or contact an administrator."
+  "Inscription indisponible. Essayez de vous connecter ou contactez l’administrateur.": "Registration is unavailable. Try signing in or contact an administrator.",
+  "Cette adresse e-mail est déjà utilisée. Connectez-vous, ou utilisez « Mot de passe oublié » si vous n’avez plus votre mot de passe.": "This email address is already in use. Sign in, or use “Forgot your password” if you no longer have it.",
+  "Mot de passe refusé. Choisissez-en un plus long et plus varié.": "Password rejected. Choose a longer, more varied one.",
+  "Adresse e-mail invalide. Vérifiez-la et réessayez.": "Invalid email address. Check it and try again.",
+  "Connexion impossible. Vérifiez votre réseau et réessayez.": "Unable to connect. Check your network and try again.",
+  "Trop de tentatives. Patientez quelques minutes avant de réessayer.": "Too many attempts. Wait a few minutes before trying again.",
+  "Inscription impossible pour le moment. Réessayez dans un instant ou contactez l’administrateur.": "Registration is not possible right now. Try again shortly or contact an administrator."
 };

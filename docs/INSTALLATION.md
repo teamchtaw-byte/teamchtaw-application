@@ -137,7 +137,7 @@ Validation au démarrage (`src/config/environment.ts`) : le backend refuse de d�
 | `MEDIA_MAX_TOTAL_BYTES` | non | `104857600` | Budget total des médias locaux (1 Mio à 500 Mio) |
 | `UPLOAD_MAX_BYTES` | non | `5242880` | Taille maximale d'une photo (1 Kio à 10 Mio) |
 | `SWAGGER_ENABLED` | non | `true` en dev, `false` en production | Active `/docs` |
-| `TRUSTED_PROXY_IPS` | non | vide | Adresses IP des proxies de confiance (ex. `127.0.0.1`) |
+| `TRUSTED_PROXY_IPS` | non en local, **oui derrière un proxy (production)** | vide | Adresses IP des proxies de confiance (ex. `127.0.0.1` pour Caddy). **Si elle est vide derrière Caddy, tous les utilisateurs partagent la même adresse IP côté API : les limites de débit (5 inscriptions et 5 connexions par minute, 120 requêtes par minute) s'appliquent alors à tout le site et non à chaque élève, et des inscriptions échouent en `429`.** |
 | `CONTACT_TRUSTED_PROXY_IPS` | non | vide | Proxies de confiance pour l'IP du formulaire de contact |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | non | vide | Configuration Web Push ; les trois vont ensemble. `VAPID_SUBJECT` est une URL `mailto:` ou `https://` |
 | `PUSH_ALLOWED_ORIGINS` | non | vide | Origines HTTPS autorisées pour les abonnements Push |

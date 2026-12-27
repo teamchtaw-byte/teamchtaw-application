@@ -25,7 +25,7 @@ if (process.env.NEXT_PUBLIC_AUTH_PROVIDER === "firebase") {
 }
 const csp = [
   "default-src 'self'", `script-src 'self' 'unsafe-inline'${production ? "" : " 'unsafe-eval'"}`,
-  "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self'",
+  "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' data: blob:", "font-src 'self'",
   `connect-src ${[...connect].join(" ")}`, "object-src 'none'", "base-uri 'self'", "frame-ancestors 'none'", "form-action 'self'",
 ].join("; ");
 const config: NextConfig = {

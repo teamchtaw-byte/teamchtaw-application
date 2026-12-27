@@ -6,7 +6,7 @@ import { normalizeSchoolName } from "../src/establishments/student-schools.servi
 import { memberSelect, userSelect, accountSelect } from "../src/common/presenters";
 
 const input = { email: "test@example.invalid", password: "Local-password-2026!", firstName: "Local", lastName: "Test", proposedEstablishmentName: "Lycée local" };
-it.each(["20 123 456", "+216 20 123 456", "0021620123456"])("normalizes the Tunisian registration phone %s", async phone => {
+it.each(["20 123 456", "+216 20 123 456", "0021620123456", "216 20 123 456", "21620123456"])("normalizes the Tunisian registration phone %s", async phone => {
   const dto = plainToInstance(RegisterDto, { ...input, phone });
   expect(await validate(dto)).toHaveLength(0);
   expect(dto.phone).toBe("+21620123456");
