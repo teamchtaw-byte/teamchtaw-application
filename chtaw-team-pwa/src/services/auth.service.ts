@@ -1,9 +1,9 @@
 import { isSignedOut } from "./session-control";
 import { api, ApiError, type TokenResponse } from "./api-client";
 import type { User, RegistrationInput } from "@/types";
-import { firebaseAuth, firebaseEnabled } from "./firebase";
+import { firebaseAuth, firebaseEnabled, emailActionSettings } from "./firebase";
 import { firebaseErrorCode, registrationError } from "./registration-errors";
-import { createUserWithEmailAndPassword, deleteUser, signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { createUserWithEmailAndPassword, deleteUser, sendEmailVerification, signInWithEmailAndPassword, signOut } from "firebase/auth";
 export const authService = {
   async login(email: string, password: string, remember = true) {
     if (!firebaseEnabled) return api.login<TokenResponse & { user: User }>(email, password, remember);
@@ -37,10 +37,9 @@ export const authService = {
         throw new ApiError(status, message);
       }
     }
-    // Le code de vérification à 6 chiffres est envoyé par le serveur dès l'ouverture de l'écran /verify-email.
+    let result;
     try {
-      const result = await api.firebaseRegisterWithPhoto<TokenResponse & { user: User }>(await credential.user.getIdToken(true), input, photo);
-      return result.user;
+      result = await api.firebaseRegisterWithPhoto<TokenResponse & { user: User }>(await credential.user.getIdToken(true), input, photo);
     } catch (error) {
       // Compte Firebase créé à l'instant et refusé par le serveur (réponse 4xx : photo, téléphone, limite de
       // tentatives…) : aucune ligne n'existe en base, on le retire pour que l'élève puisse corriger et réessayer.
@@ -51,6 +50,9 @@ export const authService = {
       }
       throw error;
     }
+    try { await sendEmailVerification(credential.user, emailActionSettings()); }
+    catch { throw new ApiError(503, "Compte créé, mais l’e-mail n’a pas pu être envoyé. Connectez-vous pour demander un nouveau lien."); }
+    return result.user;
   },
   me: () => api.request<User>("/auth/me"),
   async logout() {

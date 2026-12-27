@@ -21,20 +21,6 @@ export class AccountMailer {
     // Fragment stays out of HTTP access logs and Referer headers.
     return `${origin}/account-action#${token}`;
   }
-  // E-mail du code de vérification à 6 chiffres (aucun lien). Même service Resend que les invitations.
-  async sendVerificationCode(email: string, code: string) {
-    const key = this.config.get<string>("RESEND_API_KEY");
-    const from = this.config.get<string>("ACCOUNT_EMAIL_FROM");
-    if (!key || !from) throw new ServiceUnavailableException("Service d’e-mail non configuré.");
-    try {
-      const response = await fetch("https://api.resend.com/emails", { method: "POST",
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from, to: [email], subject: `Votre code Chtaw Team : ${code}`,
-          text: `Votre code de vérification Chtaw Team : ${code}\nSaisissez-le dans l’application pour confirmer votre adresse e-mail. Il expire dans 10 minutes.\nSi vous n’êtes pas à l’origine de cette demande, ignorez ce message.` }),
-        signal: AbortSignal.timeout(15000) });
-      if (!response.ok) throw Error();
-    } catch { throw new ServiceUnavailableException("Envoi du code impossible. Réessayez dans un instant."); }
-  }
   async send(email: string, token: string, invitation: boolean) {
     const url = this.actionUrl(token);
     const key = this.config.get<string>("RESEND_API_KEY");

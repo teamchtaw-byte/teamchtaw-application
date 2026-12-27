@@ -217,8 +217,7 @@ NEXT_PUBLIC_FIREBASE_PROJECT_ID=…
 NEXT_PUBLIC_FIREBASE_APP_ID=…
 ```
 
-7. Pour l'envoi du **code de vérification à 6 chiffres** (l'élève saisit un code reçu par e-mail, aucun lien), ajouter dans la configuration du backend `RESEND_API_KEY` et `ACCOUNT_EMAIL_FROM` (adresse d'un domaine vérifié chez Resend). Sans eux, l'envoi du code échoue en production et les élèves ne peuvent pas confirmer leur adresse. Appliquer aussi la migration `20261228100000_email_verification_codes` (`prisma migrate deploy`).
-8. Redémarrer le backend et reconstruire la PWA.
+7. Redémarrer le backend et reconstruire la PWA.
 
 Le SDK web Firebase ne peut pas se connecter depuis une origine absente des domaines autorisés. La clé de service (`FIREBASE_PRIVATE_KEY`) ne doit jamais être placée dans la PWA ni dans une variable `NEXT_PUBLIC_*`.
 

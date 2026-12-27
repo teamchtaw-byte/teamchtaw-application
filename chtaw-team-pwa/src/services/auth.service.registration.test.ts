@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  create: vi.fn(), signIn: vi.fn(), remove: vi.fn(), signOut: vi.fn(), register: vi.fn(),
+  create: vi.fn(), signIn: vi.fn(), remove: vi.fn(), signOut: vi.fn(), register: vi.fn(), sendMail: vi.fn(),
   user: { getIdToken: vi.fn(async () => "token") },
 }));
 vi.mock("firebase/auth", () => ({
   createUserWithEmailAndPassword: mocks.create, signInWithEmailAndPassword: mocks.signIn,
-  deleteUser: mocks.remove, signOut: mocks.signOut,
+  deleteUser: mocks.remove, signOut: mocks.signOut, sendEmailVerification: mocks.sendMail,
 }));
-vi.mock("./firebase", () => ({ firebaseEnabled: true, firebaseAuth: () => ({}) }));
+vi.mock("./firebase", () => ({ firebaseEnabled: true, firebaseAuth: () => ({}), emailActionSettings: () => ({}) }));
 vi.mock("./session-control", () => ({ isSignedOut: () => false }));
 vi.mock("./api-client", async original => ({
   ...await original<typeof import("./api-client")>(),
@@ -26,7 +26,7 @@ beforeEach(() => {
   mocks.create.mockResolvedValue({ user: mocks.user });
   mocks.signIn.mockResolvedValue({ user: mocks.user });
   mocks.remove.mockResolvedValue(undefined); mocks.signOut.mockResolvedValue(undefined);
-  mocks.register.mockResolvedValue({ user: account });
+  mocks.register.mockResolvedValue({ user: account }); mocks.sendMail.mockResolvedValue(undefined);
 });
 
 describe("Inscription Firebase : pas de compte orphelin", () => {
@@ -59,6 +59,12 @@ describe("Inscription Firebase : pas de compte orphelin", () => {
     mocks.register.mockRejectedValue(new ApiError(409, "Compte déjà inscrit."));
     await expect(authService.register(input as never, photo)).rejects.toMatchObject({ status: 409 });
     expect(mocks.signIn).toHaveBeenCalled();
+    expect(mocks.remove).not.toHaveBeenCalled();
+  });
+
+  it("n'efface pas un compte créé si seul l'envoi du lien échoue", async () => {
+    mocks.sendMail.mockRejectedValue(new Error("mail"));
+    await expect(authService.register(input as never, photo)).rejects.toMatchObject({ status: 503 });
     expect(mocks.remove).not.toHaveBeenCalled();
   });
 
