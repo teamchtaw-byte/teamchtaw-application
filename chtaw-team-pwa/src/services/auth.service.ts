@@ -3,7 +3,7 @@ import { api, ApiError, type TokenResponse } from "./api-client";
 import type { User, RegistrationInput } from "@/types";
 import { firebaseAuth, firebaseEnabled } from "./firebase";
 import { firebaseErrorCode, registrationError } from "./registration-errors";
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { createUserWithEmailAndPassword, deleteUser, signInWithEmailAndPassword, signOut } from "firebase/auth";
 export const authService = {
   async login(email: string, password: string, remember = true) {
     if (!firebaseEnabled) return api.login<TokenResponse & { user: User }>(email, password, remember);
@@ -23,8 +23,8 @@ export const authService = {
       body.set("file", photo);
       return api.request<User>("/auth/register", { method: "POST", body }, false);
     }
-    let credential;
-    try { credential = await createUserWithEmailAndPassword(firebaseAuth(), input.email.trim().toLowerCase(), input.password); }
+    let credential, created = false;
+    try { credential = await createUserWithEmailAndPassword(firebaseAuth(), input.email.trim().toLowerCase(), input.password); created = true; }
     catch (error) {
       const code = firebaseErrorCode(error);
       // Seule une adresse déjà connue peut être une inscription interrompue ; toute autre cause est dite telle quelle.
@@ -38,8 +38,19 @@ export const authService = {
       }
     }
     // Le code de vérification à 6 chiffres est envoyé par le serveur dès l'ouverture de l'écran /verify-email.
-    const result = await api.firebaseRegisterWithPhoto<TokenResponse & { user: User }>(await credential.user.getIdToken(true), input, photo);
-    return result.user;
+    try {
+      const result = await api.firebaseRegisterWithPhoto<TokenResponse & { user: User }>(await credential.user.getIdToken(true), input, photo);
+      return result.user;
+    } catch (error) {
+      // Compte Firebase créé à l'instant et refusé par le serveur (réponse 4xx : photo, téléphone, limite de
+      // tentatives…) : aucune ligne n'existe en base, on le retire pour que l'élève puisse corriger et réessayer.
+      // Jamais après une coupure réseau (statut 0) ni une erreur 5xx : l'inscription a pu aboutir côté serveur.
+      if (created && error instanceof ApiError && error.status >= 400 && error.status < 500) {
+        await deleteUser(credential.user).catch(() => undefined);
+        await signOut(firebaseAuth()).catch(() => undefined);
+      }
+      throw error;
+    }
   },
   me: () => api.request<User>("/auth/me"),
   async logout() {
