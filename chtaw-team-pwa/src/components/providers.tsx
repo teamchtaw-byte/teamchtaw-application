@@ -1,7 +1,7 @@
 ﻿"use client";
 import { useEffect, useRef } from "react";
 import { Toaster } from "sonner";
-import { useCommunity } from "@/stores/community";
+import { authChannel, useCommunity } from "@/stores/community";
 import { api } from "@/services/api-client";
 import { RealtimeService } from "@/services/realtime.service";
 import { canUseRealtime } from "@/features/realtime-eligibility";
@@ -38,8 +38,7 @@ function SessionProviders({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const unsubscribe = api.onExpired(() => useCommunity.getState().clear());
     void useCommunity.getState().restore();
-    const channel =
-      typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("chtaw-auth") : null;
+    const channel = authChannel();
     if (channel)
       channel.onmessage = () => {
         useCommunity.getState().clear();
@@ -66,7 +65,7 @@ function SessionProviders({ children }: { children: React.ReactNode }) {
     }, 15000);
     return () => {
       unsubscribe();
-      channel?.close();
+      if (channel) channel.onmessage = null;
       clearInterval(timer);
       window.removeEventListener("online", online);
       window.removeEventListener("storage", storage);

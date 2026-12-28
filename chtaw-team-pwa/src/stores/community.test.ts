@@ -1,5 +1,6 @@
 import {describe,it,expect,vi,beforeEach} from 'vitest';
-import {useCommunity,mergeMessages} from './community';
+import {useCommunity,mergeMessages,authChannel} from './community';
+import {authService} from '@/services/auth.service';
 import {messagesService} from '@/services/messages.service';
 import type {Message,Group,User} from '@/types';
 const group:Group={id:'private',name:'Private',description:'',isGeneral:false,color:'#aabbcc',memberIds:['user']};
@@ -21,4 +22,14 @@ describe('État réel de la messagerie',()=>{
  it('supprime immédiatement les données d’un groupe retiré',()=>{useCommunity.getState().receiveMessage(message('1'));useCommunity.getState().removeGroup('private');useCommunity.getState().receiveMessage(message('2'));expect(useCommunity.getState().groups).toEqual([]);expect(useCommunity.getState().messages).toEqual([]);});
  it('rattrape plusieurs pages manquées après une déconnexion',async()=>{useCommunity.setState({messages:[message('1')],history:{private:{loaded:true,loading:false,nextCursor:null}}});vi.spyOn(useCommunity.getState(),'sync').mockResolvedValue();const history=vi.spyOn(messagesService,'history').mockResolvedValueOnce({items:[message('4'),message('3')],nextCursor:'older'}).mockResolvedValueOnce({items:[message('2'),message('1')],nextCursor:null});await useCommunity.getState().catchUp();expect(history).toHaveBeenCalledTimes(2);expect(useCommunity.getState().messages.map(m=>m.id)).toEqual(['1','2','3','4']);});
  it('efface les données privées au logout local sans modifier les mocks',()=>{useCommunity.getState().receiveMessage(message('1'));useCommunity.getState().clear();expect(useCommunity.getState().session).toBeNull();expect(useCommunity.getState().messages).toEqual([]);});
+ it('la connexion prévient les autres onglets sans effacer la session de celui qui se connecte',async()=>{
+   const own=vi.fn(),other=vi.fn();
+   authChannel()!.onmessage=own;const tab=new BroadcastChannel('chtaw-auth');tab.onmessage=other;
+   vi.spyOn(authService,'login').mockResolvedValue({user:{id:'user',role:'USER',status:'APPROVED'}} as Awaited<ReturnType<typeof authService.login>>);
+   vi.spyOn(useCommunity.getState(),'sync').mockResolvedValue();
+   await useCommunity.getState().login('a@b.tn','motdepasse-long');
+   await vi.waitFor(()=>expect(other).toHaveBeenCalled());
+   expect(own).not.toHaveBeenCalled();
+   tab.close();authChannel()!.onmessage=null;
+ });
 });
