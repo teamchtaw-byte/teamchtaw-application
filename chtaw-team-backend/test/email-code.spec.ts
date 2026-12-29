@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { ConfigService } from "@nestjs/config";
 import { BadRequestException, ConflictException, HttpException, ServiceUnavailableException } from "@nestjs/common";
 import { CODE_TTL_MS, EmailCodeService, MAX_ATTEMPTS, MAX_SENDS_PER_HOUR, RESEND_COOLDOWN_MS } from "../src/auth/email-code.service";
+import { AccountMailer } from "../src/auth/account-links.service";
 import type { Actor } from "../src/common/access";
 
 type Row = { codeHash: string; expiresAt: Date; attempts: number; sentAt: Date; windowStart: Date; sentInWindow: number };
@@ -24,7 +25,7 @@ function setup(options: { firebase?: boolean; verified?: boolean; status?: strin
       },
       deleteMany: async ({ where }: { where: { userId: string } }) => { rows.delete(where.userId); },
     },
-    user: { update: userUpdate, findUnique: async () => ({ firebaseUid: "firebase-uid", firstName: "Élève", lastName: "Test", role: "USER", status: options.status ?? "PENDING" }) },
+    user: { update: userUpdate, findUnique: async () => ({ firebaseUid: "firebase-uid", firstName: "Élève", lastName: "Test", email: "eleve@example.invalid", phone: "+21620123456", role: "USER", status: options.status ?? "PENDING" }) },
   };
   const db = { ...tx, $transaction: async (work: unknown) => Array.isArray(work) ? Promise.all(work) : (work as (t: typeof tx) => unknown)(tx) };
   const firebase = { enabled: options.firebase ?? true, markEmailVerified: jest.fn().mockResolvedValue(undefined) };
@@ -36,6 +37,17 @@ function setup(options: { firebase?: boolean; verified?: boolean; status?: strin
   return { service, rows, firebase, mailer, actor, userUpdate, lastCode };
 }
 const wrongCode = (code: string) => (code === "000000" ? "111111" : "000000");
+
+describe("Avis d'inscription à l'équipe", () => {
+  it("contient le nom, l'e-mail et le téléphone de l'élève, sans lien", async () => {
+    const fetchMock = jest.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
+    const mailer = new AccountMailer(new ConfigService({ RESEND_API_KEY: "re_test", ACCOUNT_EMAIL_FROM: "test@example.invalid", ACCOUNT_ACTION_ORIGIN: "https://app.example.invalid" }));
+    await mailer.sendRegistrationNotice({ firstName: "Élève", lastName: "Test", email: "eleve@example.invalid", phone: "+21620123456" });
+    const body = JSON.parse(fetchMock.mock.calls[0]![1]!.body as string) as { text: string };
+    expect(body.text).toBe("Élève Test attend l’approbation de son compte Chtaw Team.\nE-mail : eleve@example.invalid\nTéléphone : +21620123456");
+    fetchMock.mockRestore();
+  });
+});
 
 describe("Vérification de l'e-mail par code à 6 chiffres", () => {
   beforeEach(() => { jest.useFakeTimers(); jest.setSystemTime(new Date("2026-12-28T10:00:00Z")); });
@@ -144,6 +156,7 @@ describe("Vérification de l'e-mail par code à 6 chiffres", () => {
     expect(mailer.sendRegistrationNotice).not.toHaveBeenCalled();
     await service.verify(actor, lastCode());
     expect(mailer.sendRegistrationNotice).toHaveBeenCalledTimes(1);
+    expect(mailer.sendRegistrationNotice).toHaveBeenCalledWith(expect.objectContaining({ email: "eleve@example.invalid", phone: "+21620123456" }));
   });
 
   it("ne prévient pas pour un compte déjà approuvé, et un avis en échec ne bloque pas l'élève", async () => {

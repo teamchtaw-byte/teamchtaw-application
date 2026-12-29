@@ -89,7 +89,7 @@ export class EmailCodeService {
     if (result === "expired") throw new BadRequestException("Code expiré ou introuvable. Demandez un nouveau code.");
     if (result === "locked") throw new TooManyRequests("Trop d’essais. Demandez un nouveau code.");
     if (result === "wrong") throw new BadRequestException("Code incorrect. Vérifiez-le et réessayez.");
-    const user = await this.db.user.findUnique({ where: { id: actor.id }, select: { firebaseUid: true, firstName: true, lastName: true, role: true, status: true } });
+    const user = await this.db.user.findUnique({ where: { id: actor.id }, select: { firebaseUid: true, firstName: true, lastName: true, email: true, phone: true, role: true, status: true } });
     if (!user?.firebaseUid) throw new BadRequestException("Identité Firebase absente.");
     await this.firebase.markEmailVerified(user.firebaseUid);
     await this.db.$transaction([
