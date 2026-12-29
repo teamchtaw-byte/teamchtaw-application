@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable } from "@nestjs/common";
+import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { PrismaService } from "../prisma/prisma.module";
@@ -19,6 +19,7 @@ class TooManyRequests extends HttpException {
 // Vérification de l'adresse e-mail par un code à 6 chiffres envoyé par e-mail (à la place du lien Firebase).
 @Injectable()
 export class EmailCodeService {
+  private logger = new Logger(EmailCodeService.name);
   constructor(
     private db: PrismaService,
     private config: ConfigService,
@@ -88,13 +89,16 @@ export class EmailCodeService {
     if (result === "expired") throw new BadRequestException("Code expiré ou introuvable. Demandez un nouveau code.");
     if (result === "locked") throw new TooManyRequests("Trop d’essais. Demandez un nouveau code.");
     if (result === "wrong") throw new BadRequestException("Code incorrect. Vérifiez-le et réessayez.");
-    const user = await this.db.user.findUnique({ where: { id: actor.id }, select: { firebaseUid: true } });
+    const user = await this.db.user.findUnique({ where: { id: actor.id }, select: { firebaseUid: true, firstName: true, lastName: true, role: true, status: true } });
     if (!user?.firebaseUid) throw new BadRequestException("Identité Firebase absente.");
     await this.firebase.markEmailVerified(user.firebaseUid);
     await this.db.$transaction([
       this.db.user.update({ where: { id: actor.id }, data: { emailVerified: true } }),
       this.db.emailVerificationCode.deleteMany({ where: { userId: actor.id } }),
     ]);
+    // Sans attendre : un avis non parti ne doit jamais faire échouer la vérification de l’élève.
+    if (user.role === "USER" && user.status === "PENDING")
+      void this.mailer.sendRegistrationNotice(user).catch(() => this.logger.warn("Registration notice could not be delivered."));
     return { verified: true };
   }
 }

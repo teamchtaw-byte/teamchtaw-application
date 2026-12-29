@@ -35,6 +35,21 @@ export class AccountMailer {
       if (!response.ok) throw Error();
     } catch { throw new ServiceUnavailableException("Envoi du code impossible. Réessayez dans un instant."); }
   }
+  // Prévient l'équipe qu'un élève attend l'approbation de son compte.
+  async sendRegistrationNotice(student: { firstName: string; lastName: string }) {
+    const key = this.config.get<string>("RESEND_API_KEY");
+    const from = this.config.get<string>("ACCOUNT_EMAIL_FROM");
+    if (!key || !from) throw new ServiceUnavailableException("Service d’e-mail non configuré.");
+    const to = this.config.get<string>("ADMIN_NOTIFICATION_EMAIL") || "teamchtaw@gmail.com";
+    const origin = this.config.get<string>("ACCOUNT_ACTION_ORIGIN");
+    const name = `${student.firstName} ${student.lastName}`.replace(/\s+/g, " ").trim();
+    const response = await fetch("https://api.resend.com/emails", { method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [to], subject: "Nouvelle inscription à approuver",
+        text: `${name} attend l’approbation de son compte Chtaw Team.${origin ? `\nOuvrez l’application : ${origin}/admin/approvals` : ""}` }),
+      signal: AbortSignal.timeout(15000) });
+    if (!response.ok) throw new ServiceUnavailableException("Envoi de l’avis impossible.");
+  }
   async send(email: string, token: string, invitation: boolean) {
     const url = this.actionUrl(token);
     const key = this.config.get<string>("RESEND_API_KEY");

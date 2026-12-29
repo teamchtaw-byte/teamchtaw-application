@@ -6,7 +6,7 @@ import type { Actor } from "../src/common/access";
 
 type Row = { codeHash: string; expiresAt: Date; attempts: number; sentAt: Date; windowStart: Date; sentInWindow: number };
 
-function setup(options: { firebase?: boolean; verified?: boolean } = {}) {
+function setup(options: { firebase?: boolean; verified?: boolean; status?: string } = {}) {
   const rows = new Map<string, Row>();
   const userUpdate = jest.fn();
   const tx = {
@@ -24,11 +24,11 @@ function setup(options: { firebase?: boolean; verified?: boolean } = {}) {
       },
       deleteMany: async ({ where }: { where: { userId: string } }) => { rows.delete(where.userId); },
     },
-    user: { update: userUpdate, findUnique: async () => ({ firebaseUid: "firebase-uid" }) },
+    user: { update: userUpdate, findUnique: async () => ({ firebaseUid: "firebase-uid", firstName: "Élève", lastName: "Test", role: "USER", status: options.status ?? "PENDING" }) },
   };
   const db = { ...tx, $transaction: async (work: unknown) => Array.isArray(work) ? Promise.all(work) : (work as (t: typeof tx) => unknown)(tx) };
   const firebase = { enabled: options.firebase ?? true, markEmailVerified: jest.fn().mockResolvedValue(undefined) };
-  const mailer = { sendVerificationCode: jest.fn().mockResolvedValue(undefined) };
+  const mailer = { sendVerificationCode: jest.fn().mockResolvedValue(undefined), sendRegistrationNotice: jest.fn().mockResolvedValue(undefined) };
   const config = new ConfigService({ JWT_ACCESS_SECRET: "a".repeat(64) });
   const service = new EmailCodeService(db as never, config, firebase as never, mailer as never);
   const actor = { id: "11111111-1111-4111-8111-111111111111", email: "eleve@example.invalid", emailVerified: options.verified ?? false } as unknown as Actor;
@@ -135,5 +135,25 @@ describe("Vérification de l'e-mail par code à 6 chiffres", () => {
     const done = setup({ verified: true });
     await expect(done.service.send(done.actor)).rejects.toBeInstanceOf(ConflictException);
     await expect(done.service.verify(done.actor, "123456")).rejects.toBeInstanceOf(HttpException);
+  });
+
+  it("prévient l'équipe une seule fois, après le bon code, pour un compte à approuver", async () => {
+    const { service, mailer, actor, lastCode } = setup();
+    await service.send(actor);
+    await expect(service.verify(actor, wrongCode(lastCode()))).rejects.toBeInstanceOf(BadRequestException);
+    expect(mailer.sendRegistrationNotice).not.toHaveBeenCalled();
+    await service.verify(actor, lastCode());
+    expect(mailer.sendRegistrationNotice).toHaveBeenCalledTimes(1);
+  });
+
+  it("ne prévient pas pour un compte déjà approuvé, et un avis en échec ne bloque pas l'élève", async () => {
+    const approved = setup({ status: "APPROVED" });
+    await approved.service.send(approved.actor);
+    await approved.service.verify(approved.actor, approved.lastCode());
+    expect(approved.mailer.sendRegistrationNotice).not.toHaveBeenCalled();
+    const failing = setup();
+    failing.mailer.sendRegistrationNotice.mockRejectedValueOnce(new ServiceUnavailableException("down"));
+    await failing.service.send(failing.actor);
+    await expect(failing.service.verify(failing.actor, failing.lastCode())).resolves.toEqual({ verified: true });
   });
 });

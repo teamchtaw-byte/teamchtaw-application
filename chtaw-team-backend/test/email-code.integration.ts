@@ -21,6 +21,7 @@ describe("Vérification de l'e-mail par code (isolated PostgreSQL)", () => {
   const state = { verified: false };
   const sent: Array<{ to: string; code: string }> = [];
   const markEmailVerified = jest.fn(async () => { state.verified = true; });
+  const notices = jest.fn(async (_student: { firstName: string; lastName: string }) => {});
   let accessToken: string, userId: string;
   const api = () => request(app.getHttpServer());
   const headers = () => ({ Authorization: `Bearer ${accessToken}` });
@@ -43,7 +44,7 @@ describe("Vérification de l'e-mail par code (isolated PostgreSQL)", () => {
         },
         markEmailVerified,
       })
-      .overrideProvider(AccountMailer).useValue({ sendVerificationCode: async (to: string, code: string) => { sent.push({ to, code }); } })
+      .overrideProvider(AccountMailer).useValue({ sendVerificationCode: async (to: string, code: string) => { sent.push({ to, code }); }, sendRegistrationNotice: notices })
       .overrideProvider(MEDIA_STORAGE).useFactory({ factory: (prisma: PrismaService) => new PostgresMediaStorage(prisma), inject: [PrismaService] })
       .compile();
     app = configureApp(module.createNestApplication({ bodyParser: false, logger: false }));
@@ -85,6 +86,7 @@ describe("Vérification de l'e-mail par code (isolated PostgreSQL)", () => {
   it("vérifie l'adresse avec le bon code, marque Firebase et ouvre la suite du parcours", async () => {
     await api().post("/api/v1/auth/email-code/verify").set(headers()).send({ code: lastCode() }).expect(200).expect({ verified: true });
     expect(markEmailVerified).toHaveBeenCalledTimes(1);
+    expect(notices).toHaveBeenCalledTimes(1);
     expect((await db.user.findUniqueOrThrow({ where: { id: userId } })).emailVerified).toBe(true);
     expect(await db.emailVerificationCode.count({ where: { userId } })).toBe(0);
     const me = await api().get("/api/v1/auth/me").set(headers()).expect(200);
