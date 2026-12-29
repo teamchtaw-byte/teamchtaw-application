@@ -7,5 +7,5 @@ export const establishmentsService = {
   get: (id: string) => api.request<Establishment>(`${endpoint}/${encodeURIComponent(id)}`),
   create: (name: string) => api.request<Establishment>(endpoint, { method: "POST", body: JSON.stringify({ name }) }),
   update: (id: string, name: string) => api.request<Establishment>(`${endpoint}/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ name }) }),
-  remove: (id: string, expectedLinkedAccounts: number) => api.request<{ detachedAccounts: number }>(`${endpoint}/${encodeURIComponent(id)}`, { method: "DELETE", body: JSON.stringify({ expectedLinkedAccounts }) }),
+  remove: (id: string, expectedLinkedAccounts: number, replacementId?: string) => api.request<{ detachedAccounts: number }>(`${endpoint}/${encodeURIComponent(id)}`, { method: "DELETE", body: JSON.stringify({ expectedLinkedAccounts, replacementId }) }),
 };

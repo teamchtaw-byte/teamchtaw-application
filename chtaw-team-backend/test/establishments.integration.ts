@@ -58,6 +58,16 @@ describe("Independent administrator establishment CRUD (isolated PostgreSQL)", (
     await api().delete(`${endpoint}/${id}`).set(auth()).expect(404);
     expect(await counts()).toEqual(before);
   });
+  it("moves students to the replacement school when a duplicate is removed", async () => {
+    const duplicate = await db.establishment.create({ data: { name: randomUUID() } });
+    const official = await db.establishment.create({ data: { name: randomUUID() } });
+    await db.user.update({ where: { id: users.USER }, data: { establishmentId: duplicate.id } });
+    for (const replacementId of [duplicate.id, randomUUID(), "not-a-uuid"])
+      await api().delete(`${endpoint}/${duplicate.id}`).set(auth()).send({ expectedLinkedAccounts: 1, replacementId }).expect(400);
+    expect((await api().delete(`${endpoint}/${duplicate.id}`).set(auth()).send({ expectedLinkedAccounts: 1, replacementId: official.id }).expect(200)).body).toEqual({ detachedAccounts: 1 });
+    expect((await db.user.findUniqueOrThrow({ where: { id: users.USER } })).establishmentId).toBe(official.id);
+    expect(await db.establishment.findUnique({ where: { id: duplicate.id } })).toBeNull();
+  });
   it.each([{}, { name: null }, { name: "" }, { name: " \n\t " }, { name: 5 }, { name: "x".repeat(121) }, { name: "School", address: "Extra" }])("rejects invalid create and update bodies %p", async body => {
     const item = await db.establishment.create({ data: { name: randomUUID() } });
     await api().post(endpoint).set(auth()).send(body).expect(400);

@@ -10,7 +10,10 @@ import { IsIn, IsInt, IsOptional, IsUUID, Min } from "class-validator";
 
 class ReviewSchoolDto { @IsIn(["APPROVED", "REJECTED"]) status!: "APPROVED" | "REJECTED"; }
 class AssignSchoolDto { @IsUUID() establishmentId!: string; }
-class RemoveSchoolDto { @IsOptional() @IsInt() @Min(0) expectedLinkedAccounts?: number; }
+class RemoveSchoolDto {
+  @IsOptional() @IsInt() @Min(0) expectedLinkedAccounts?: number;
+  @IsOptional() @IsUUID() replacementId?: string;
+}
 
 @Controller("establishments")
 export class PublicEstablishmentsController {
@@ -47,7 +50,7 @@ export class EstablishmentsController {
     return this.establishments.update(actor, id, dto);
   }
   @Delete(":id") remove(@CurrentUser() actor: Actor, @Param("id", ParseUUIDPipe) id: string, @Body() dto: RemoveSchoolDto) {
-    return this.establishments.remove(actor, id, dto?.expectedLinkedAccounts);
+    return this.establishments.remove(actor, id, dto?.expectedLinkedAccounts, dto?.replacementId);
   }
 }
 

@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { AccessService, Actor } from "../common/access";
 import { PrismaService } from "../prisma/prisma.module";
@@ -53,19 +53,22 @@ export class EstablishmentsService {
       return tx.establishment.update({ where: { id }, data: { name: normalizeSchoolName(dto.name) } });
     });
   }
-  remove(actor: Actor, id: string, expectedLinkedAccounts?: number) {
+  // Avec replacementId, les élèves sont reclassés dans ce lycée (doublons d'orthographe) au lieu d'être détachés.
+  remove(actor: Actor, id: string, expectedLinkedAccounts?: number, replacementId?: string) {
     return this.asAdmin(actor, async tx => {
       // The school lock serializes enrollment, suggestion review and this deletion.
       // A row lock also prevents a new foreign key reference while detaching users.
       const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Establishment" WHERE id = ${id}::uuid FOR UPDATE`;
       if (!rows.length) throw new NotFoundException("Établissement introuvable.");
+      if (replacementId && (replacementId.toLowerCase() === id.toLowerCase() || !await tx.establishment.findUnique({ where: { id: replacementId } })))
+        throw new BadRequestException("Choisissez un autre établissement officiel pour les élèves.");
       const linkedAccounts = await tx.user.count({ where: { establishmentId: id } });
       if (expectedLinkedAccounts !== undefined && linkedAccounts !== expectedLinkedAccounts)
         throw new ConflictException("Le nombre de comptes liés a changé. Rouvrez la confirmation pour vérifier le nouveau total.");
-      const detached = await tx.user.updateMany({ where: { establishmentId: id }, data: { establishmentId: null } });
+      const detached = await tx.user.updateMany({ where: { establishmentId: id }, data: { establishmentId: replacementId ?? null } });
       if (detached.count !== linkedAccounts) throw new ConflictException("Le nombre de comptes liés a changé. Réessayez.");
       // Approved suggestions are retained, but must not reference a deleted school.
-      await tx.establishmentSuggestion.updateMany({ where: { establishmentId: id }, data: { establishmentId: null } });
+      await tx.establishmentSuggestion.updateMany({ where: { establishmentId: id }, data: { establishmentId: replacementId ?? null } });
       await tx.establishment.delete({ where: { id } });
       return { detachedAccounts: detached.count };
     });

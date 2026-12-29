@@ -24,6 +24,7 @@ export function EstablishmentsScreen() {
   const [preview, setPreview] = useState<Establishment | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const previewRequest = useRef(0);
+  const [replacementId, setReplacementId] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -31,7 +32,7 @@ export function EstablishmentsScreen() {
 
   async function openDelete(item: Establishment) {
     const request = ++previewRequest.current;
-    setError(""); setMessage(""); setPreview(null); setPreviewLoading(true); setTarget(item);
+    setError(""); setMessage(""); setPreview(null); setPreviewLoading(true); setTarget(item); setReplacementId("");
     try {
       const school = await establishmentsService.get(item.id);
       if (request === previewRequest.current) setPreview(school);
@@ -67,10 +68,16 @@ export function EstablishmentsScreen() {
     if (!target || !preview || previewLoading || busy || preview.linkedAccounts === undefined) return;
     setBusy(true); setError("");
     try {
-      const result = await establishmentsService.remove(target.id, preview.linkedAccounts);
+      const replacement = remote.data?.find(school => school.id === replacementId);
+      const result = replacement
+        ? await establishmentsService.remove(target.id, preview.linkedAccounts, replacement.id)
+        : await establishmentsService.remove(target.id, preview.linkedAccounts);
       useCommunity.setState(state => ({ users: state.users.map(user => user.establishmentId === target.id
-        ? { ...user, establishmentId: null, establishment: null } : user) }));
-      setMessage(t("Établissement supprimé. {count} compte(s) détaché(s).", { count: result.detachedAccounts })); closeDelete(); remote.refresh();
+        ? { ...user, establishmentId: replacement?.id ?? null, establishment: replacement ? { id: replacement.id, name: replacement.name } : null } : user) }));
+      setMessage(replacement
+        ? t("Établissement supprimé. {count} élève(s) transféré(s) vers « {name} ».", { count: result.detachedAccounts, name: replacement.name })
+        : t("Établissement supprimé. {count} compte(s) détaché(s).", { count: result.detachedAccounts }));
+      closeDelete(); remote.refresh();
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Opération impossible."); }
     finally { setBusy(false); }
   }
@@ -112,7 +119,16 @@ export function EstablishmentsScreen() {
     <Modal open={!!target} onClose={() => { if (!busy) closeDelete(); }} title={t("Supprimer cet établissement ?")}>
       <p>{t("L’établissement « {name} » sera définitivement supprimé.", { name: preview?.name ?? target?.name ?? "" })}</p>
       {previewLoading && <p role="status">{t("Chargement du nombre de comptes concernés…")}</p>}
-      {preview && <p>{t("{count} compte(s) lié(s) à ce lycée auront leur établissement effacé. Leurs comptes et leurs autres données seront conservés.", { count: preview.linkedAccounts ?? 0 })}</p>}
+      {!!preview?.linkedAccounts && <div className="form-stack">
+        <label htmlFor="establishment-replacement">{t("Transférer les élèves vers")}</label>
+        <select id="establishment-replacement" value={replacementId} disabled={busy} onChange={event => setReplacementId(event.target.value)}>
+          <option value="">{t("Aucun lycée")}</option>
+          {remote.data?.filter(school => school.id !== target?.id).map(school => <option key={school.id} value={school.id}>{school.name}</option>)}
+        </select>
+      </div>}
+      {preview && <p>{replacementId
+        ? t("{count} compte(s) lié(s) à ce lycée seront transférés vers le lycée choisi.", { count: preview.linkedAccounts ?? 0 })
+        : t("{count} compte(s) lié(s) à ce lycée auront leur établissement effacé. Leurs comptes et leurs autres données seront conservés.", { count: preview.linkedAccounts ?? 0 })}</p>}
       {error && <p className="error" role="alert">{failure(error)}</p>}
       <div className={styles.actions}><Button variant="secondary" disabled={busy} onClick={closeDelete}>{t("Annuler")}</Button><Button variant="destructive" disabled={busy || previewLoading || !preview || preview.linkedAccounts === undefined || !!error} onClick={() => void remove()}>{t(busy ? "Suppression…" : "Supprimer")}</Button></div>
     </Modal>

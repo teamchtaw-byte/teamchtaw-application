@@ -91,3 +91,21 @@ it("keeps the confirmation open when the account count changes", async () => {
   await waitFor(() => expect(dialog.getByRole("alert").textContent).toContain("linked accounts changed"));
   expect(screen.getByText(school.name)).toBeTruthy();
 });
+
+it("moves the students to the chosen school when removing a duplicate", async () => {
+  const other = { id: "other", name: "High school B" };
+  vi.mocked(establishmentsService.list).mockResolvedValue([school, other]);
+  vi.spyOn(establishmentsService, "get").mockResolvedValue({ ...school, linkedAccounts: 1 });
+  const remove = vi.spyOn(establishmentsService, "remove").mockResolvedValue({ detachedAccounts: 1 });
+  useCommunity.setState({ users: [{ id: "student", firstName: "Nadia", lastName: "Team", email: "student@test.invalid", role: "USER", status: "APPROVED", joinedAt: "2026-01-01", bio: "", establishmentId: school.id, establishment: school }] });
+  render(<EstablishmentsScreen />);
+  fireEvent.click(await screen.findByRole("button", { name: "Delete High school A" }));
+  const dialog = within(screen.getByRole("dialog"));
+  const select = await dialog.findByRole("combobox", { name: "Move students to" });
+  expect(within(select).queryByRole("option", { name: school.name })).toBeNull();
+  fireEvent.change(select, { target: { value: other.id } });
+  fireEvent.click(dialog.getByRole("button", { name: "Delete" }));
+  await waitFor(() => expect(remove).toHaveBeenCalledWith(school.id, 1, other.id));
+  await waitFor(() => expect(useCommunity.getState().users[0]).toMatchObject({ establishmentId: other.id, establishment: other }));
+  expect(screen.getByText("School deleted. 1 student(s) moved to “High school B”.")).toBeTruthy();
+});
