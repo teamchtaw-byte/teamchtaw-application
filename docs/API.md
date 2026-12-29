@@ -43,6 +43,8 @@ Codes usuels : `400` validation, `401` non authentifié, `403` compte non approu
 | POST | `/auth/login` | Public | Connexion `{ email, password }` (mode `legacy`) |
 | POST | `/auth/firebase` | Public | Connexion ou inscription via Firebase `{ idToken, firstName?, lastName?, phone?, establishmentId?, proposedEstablishmentName? }` (multipart si `file` est joint) |
 | POST | `/auth/refresh` | Public (cookie ou corps) | Renouvelle le jeton d'accès et fait tourner le jeton de rafraîchissement |
+| POST | `/auth/email-code/send` | Authentifié, non approuvé accepté | Envoie un code à 6 chiffres à l'adresse du compte (valable 10 min). Réponse `{ sent, retryAfter }` ; `sent: false` si un code vient déjà de partir (délai de 60 s). 5 envois par heure au maximum ; `409` si l'adresse est déjà vérifiée |
+| POST | `/auth/email-code/verify` | Authentifié, non approuvé accepté | Corps `{ code }` (6 chiffres). Marque l'adresse vérifiée (`{ verified: true }`). `400` code incorrect ou expiré, `429` après 5 essais (demander un nouveau code) |
 | POST | `/auth/logout-browser` | Public (cookie) | Révoque la session du navigateur et efface le cookie (`204`) |
 | POST | `/auth/logout` | Authentifié, non approuvé accepté | Révoque la session courante (`204`) |
 | GET | `/auth/me` | Authentifié, non approuvé accepté | Profil de l'utilisateur courant (sans `sessionId`) |

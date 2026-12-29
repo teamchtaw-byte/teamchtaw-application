@@ -9,11 +9,13 @@ import { RefreshCookie } from "./refresh-cookie";
 import { FirebaseIdentity } from "./firebase.service";
 import { AccountLinksController } from "./account-links.controller";
 import { AccountLinksService, AccountMailer } from "./account-links.service";
+import { EmailCodeService } from "./email-code.service";
+import { EmailCodeController } from "./email-code.controller";
 @Global()
 @Module({
   imports: [PassportModule, JwtModule.register({})],
-  providers: [AuthService, JwtStrategy, AccessService, RefreshCookie, FirebaseIdentity, AccountLinksService, AccountMailer],
-  controllers: [AuthController, AccountLinksController],
+  providers: [AuthService, JwtStrategy, AccessService, RefreshCookie, FirebaseIdentity, AccountLinksService, AccountMailer, EmailCodeService],
+  controllers: [AuthController, AccountLinksController, EmailCodeController],
   exports: [AuthService, AccessService, FirebaseIdentity, AccountLinksService],
 })
 export class AuthModule {}

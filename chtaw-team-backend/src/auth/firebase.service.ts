@@ -37,6 +37,11 @@ export class FirebaseIdentity {
     await client.updateUser(uid, { password, ...(verifyEmail ? { emailVerified: true } : {}) });
     await client.revokeRefreshTokens(uid);
   }
+  // Appelé après la saisie du bon code reçu par e-mail : Firebase reste la source de vérité de `emailVerified`.
+  async markEmailVerified(uid: string) {
+    try { await (await this.client()).updateUser(uid, { emailVerified: true }); }
+    catch { throw new ServiceUnavailableException("Service Firebase momentanément indisponible. Réessayez."); }
+  }
   async sendPasswordReset(email: string, continueUrl: string) {
     await this.emailRequest("sendOobCode", { requestType: "PASSWORD_RESET", email, continueUrl });
     return { sent: true, provider: "firebase" as const };
