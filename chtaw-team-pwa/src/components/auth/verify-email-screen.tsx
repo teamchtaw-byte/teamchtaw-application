@@ -131,6 +131,7 @@ export function VerifyEmailScreen() {
       </div>
       <h1 id="verify-email-title">{t("Vérifiez votre e-mail")}</h1>
       <p className={styles.description}>{t("Nous vous avons envoyé un code à 6 chiffres par e-mail. Saisissez-le ci-dessous.")}</p>
+      <p className={styles.hint}>{t("Rien reçu ? Regardez dans les courriers indésirables (Spam) et, si le message y est, marquez-le « Non spam ».")}</p>
       {!firebaseEnabled ? <p className={styles.sessionStatus} role="status">{t("La vérification est momentanément indisponible.")}</p>
         : !userId ? <div className={styles.reconnect}>
           <p role="status">{t("Votre session a expiré. Reconnectez-vous pour reprendre la vérification.")}</p>

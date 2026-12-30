@@ -8,6 +8,17 @@ import { FirebaseIdentity } from "./firebase.service";
 import { passwordOptions } from "./auth.service";
 import { isInvitedAccount } from "./invited-account";
 
+// code : six chiffres produits par le serveur, jamais une saisie.
+function codeEmailHtml(code: string) {
+  return `<!doctype html><html lang="fr"><body style="margin:0;padding:24px;background:#f4f2f7;font-family:Arial,sans-serif;color:#1c1530">
+<div style="max-width:420px;margin:auto;padding:28px;background:#ffffff;border-radius:16px;text-align:center">
+<h1 style="margin:0 0 12px;font-size:20px;color:#5b21b6">Chtaw Team</h1>
+<p style="margin:0 0 16px;font-size:15px">Voici votre code pour confirmer votre adresse e-mail :</p>
+<p style="margin:0 0 16px;font-size:32px;font-weight:bold;letter-spacing:8px">${code}</p>
+<p style="margin:0;font-size:13px;color:#6b6478">Saisissez-le dans l’application. Il expire dans 10 minutes.<br>Vous recevez ce message parce qu’une inscription a été faite sur teamchtaw.com avec cette adresse. Si ce n’est pas vous, ignorez-le.</p>
+</div></body></html>`;
+}
+
 @Injectable()
 export class AccountMailer {
   constructor(private config: ConfigService) {}
@@ -30,7 +41,9 @@ export class AccountMailer {
       const response = await fetch("https://api.resend.com/emails", { method: "POST",
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
         body: JSON.stringify({ from, to: [email], subject: `Votre code Chtaw Team : ${code}`,
-          text: `Votre code de vérification Chtaw Team : ${code}\nSaisissez-le dans l’application pour confirmer votre adresse e-mail. Il expire dans 10 minutes.\nSi vous n’êtes pas à l’origine de cette demande, ignorez ce message.` }),
+          text: `Votre code de vérification Chtaw Team : ${code}\nSaisissez-le dans l’application pour confirmer votre adresse e-mail. Il expire dans 10 minutes.\nSi vous n’êtes pas à l’origine de cette demande, ignorez ce message.`,
+          // Un message avec texte et mise en page est moins souvent classé comme indésirable.
+          html: codeEmailHtml(code) }),
         signal: AbortSignal.timeout(15000) });
       if (!response.ok) throw Error();
     } catch { throw new ServiceUnavailableException("Envoi du code impossible. Réessayez dans un instant."); }

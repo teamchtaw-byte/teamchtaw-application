@@ -1,6 +1,7 @@
 export const verifyEmailEnglish: Record<string, string> = {
   "Vérifiez votre e-mail": "Verify your email",
   "Nous vous avons envoyé un code à 6 chiffres par e-mail. Saisissez-le ci-dessous.": "We've emailed you a 6-digit code. Enter it below.",
+  "Rien reçu ? Regardez dans les courriers indésirables (Spam) et, si le message y est, marquez-le « Non spam ».": "Nothing received? Check your spam folder and, if the message is there, mark it “Not spam”.",
   "Vérifier mon adresse": "Verify my email",
   "Code de vérification": "Verification code",
   "6 chiffres, valable 10 minutes.": "6 digits, valid for 10 minutes.",
