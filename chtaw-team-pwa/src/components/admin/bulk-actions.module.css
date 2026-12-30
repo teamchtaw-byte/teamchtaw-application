@@ -1,4 +1,4 @@
-.toolbar { display: grid; gap: 12px; padding: 16px; margin: 16px 0; border: 1px solid var(--line); background: var(--surface-alt); border-radius: 12px; }
+.toolbar { display: grid; gap: 10px; padding: 14px; margin: 10px 0; border: 0; background: var(--surface); border-radius: 18px; box-shadow: 0 6px 24px #29143e1f; }
 .toolbar p, .report p { margin: 0; }
 .report { padding: 12px 0; overflow-wrap: anywhere; }
 .targets { max-height: 240px; overflow-y: auto; padding-left: 22px; }
@@ -8,3 +8,14 @@
 .selectionCell { width: 42px; min-width: 42px !important; }
 .pageSelection { display: flex; align-items: center; gap: 10px; font-size: 12px; }
 .pageSelection input { flex-shrink: 0; }
+/* Rien de coché : pas de barre vide à l’écran */
+.toolbar[data-empty="true"] { display: none; }
+/* Dans les cartes sur téléphone, la case suffit : pas de libellé au-dessus */
+.selectionCell::before { display: none !important; }
+.toolbar strong { font-size: 15px; }
+/* Une tuile par action : symbole au-dessus, libellé dessous */
+.toolbar :global(.row.wrap:not(.between)) { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; width: 100%; max-width: 520px; align-items: stretch; }
+.toolbar :global(.btn) { flex-direction: column; justify-content: center; gap: 6px; min-height: 68px; padding: 8px 6px; border-radius: 16px; font-size: 12px; line-height: 1.25; white-space: normal; text-align: center; }
+.toolbar :global(.btn) > svg { width: 20px; height: 20px; }
+/* « Effacer » : simple lien sous les tuiles */
+.toolbar :global(.btn.btn-ghost) { grid-column: 1 / -1; min-height: 32px; padding: 4px; color: var(--primary); }

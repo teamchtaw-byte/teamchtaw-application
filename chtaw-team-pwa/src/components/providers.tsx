@@ -29,7 +29,7 @@ function SessionProviders({ children }: { children: React.ReactNode }) {
   const previousPath = useRef(pathname);
   useEffect(() => {
     // These views load their own data; other destinations may need the shared directory.
-    const independent = (path: string) => ["/admin", "/login", "/admin/users", "/admin/approvals"].includes(path);
+    const independent = (path: string) => ["/admin/analytics", "/login", "/admin/users", "/admin/approvals"].includes(path);
     const leftDashboard = independent(previousPath.current) && !independent(pathname);
     const enteredMembers = ["/admin/users", "/admin/approvals"].includes(pathname) && previousPath.current !== pathname;
     previousPath.current = pathname;

@@ -32,10 +32,10 @@ export class AttendanceService {
     private mandatory: MandatoryAttendanceService,
   ) {}
 
-  private async lockedPoll(tx: Prisma.TransactionClient, actor: Actor, id: string) {
+  private async lockedPoll(tx: Prisma.TransactionClient, actor: Actor, id: string, byScan = false) {
     const located = await tx.poll.findUnique({ where: { id }, select: { groupId: true } });
     if (!located) throw new NotFoundException("Sondage introuvable.");
-    await this.access.session(tx, actor, id);
+    if (!byScan) await this.access.session(tx, actor, id);
     await tx.$queryRaw`SELECT id FROM "Poll" WHERE id=${id}::uuid FOR UPDATE`;
     const poll = await tx.poll.findUniqueOrThrow({
       where: { id },
@@ -51,15 +51,16 @@ export class AttendanceService {
     await reconcileAbsences(tx, ids, groupName);
   }
 
-  async save(actor: Actor, id: string, dto: SaveAttendanceDto) {
+  // byScan : présence déclenchée par le QR de paiement, possible le jour même avant l'heure de début.
+  async save(actor: Actor, id: string, dto: SaveAttendanceDto, byScan = false) {
     if (
       (await this.db.poll.findUnique({ where: { id }, select: { mandatoryAttendance: true } }))
         ?.mandatoryAttendance
     )
-      return this.mandatory.save(actor, id, dto);
+      return this.mandatory.save(actor, id, dto, byScan);
     await this.db.$transaction(
       async (tx) => {
-        const poll = await this.lockedPoll(tx, actor, id);
+        const poll = await this.lockedPoll(tx, actor, id, byScan);
         if (poll.status === "CANCELLED") throw new ConflictException("Séance annulée.");
         const keys = dto.entries.map((entry) => `${entry.userId}:${entry.optionId}`);
         if (new Set(keys).size !== keys.length)
@@ -76,7 +77,7 @@ export class AttendanceService {
             }));
           if (!row || row.pollId !== id)
             throw new BadRequestException("Cet étudiant n’est pas inscrit à cet horaire.");
-          assertAttendanceStarted(poll.options.find((option) => option.id === entry.optionId));
+          if (!byScan) assertAttendanceStarted(poll.options.find((option) => option.id === entry.optionId));
           if (row.version !== entry.version)
             throw new ConflictException(
               "Présence modifiée par un autre administrateur. Actualisez la liste.",
@@ -99,7 +100,8 @@ export class AttendanceService {
         }
         await tx.poll.update({
           where: { id },
-          data: { attendanceLockedAt: poll.attendanceLockedAt ?? new Date() },
+          // Un scan en avance ne verrouille pas les votes des autres élèves.
+          data: { attendanceLockedAt: poll.attendanceLockedAt ?? (byScan ? null : new Date()) },
         });
         await this.reconcile(
           tx,
@@ -115,7 +117,7 @@ export class AttendanceService {
       groupId,
       payload: presentPoll(current),
     });
-    return this.roster(actor, id);
+    return byScan ? undefined : this.roster(actor, id);
   }
 
   async update(actor: Actor, id: string, dto: UpdateSessionDto) {
@@ -163,6 +165,7 @@ export class AttendanceService {
               position,
               validatedAt: null,
               capacity: dto.capacities![position],
+              room: dto.rooms ? dto.rooms[position] || null : poll.options.find(o => o.position === position)?.room ?? null,
               startsAt: new Date(dto.startsAt![position]!),
               endsAt: dto.slotEndsAt?.[position] ? new Date(dto.slotEndsAt[position]!) : null,
             })),
@@ -172,7 +175,7 @@ export class AttendanceService {
           const capacity = dto.capacities![option.position]!;
           const count = await tx.pollVoteOption.count({ where: { optionId: option.id, pollId: id } });
           if (capacity < count) throw new ConflictException("La capacité ne peut pas être inférieure au nombre d’inscrits.");
-          await tx.pollOption.update({ where: { id: option.id }, data: { capacity } });
+          await tx.pollOption.update({ where: { id: option.id }, data: { capacity, ...(dto.rooms ? { room: dto.rooms[option.position] || null } : {}) } });
         }
         // Take student locks before cancelling, then recompute within the same transaction.
         const participants = await tx.sessionParticipant.findMany({
@@ -190,7 +193,7 @@ export class AttendanceService {
             question: dto.question,
             description: dto.description ?? "",
             endsAt: null,
-            singleChoice: true,
+            singleChoice: false,
             status: dto.status ?? poll.status,
           },
           include: pollInclude,

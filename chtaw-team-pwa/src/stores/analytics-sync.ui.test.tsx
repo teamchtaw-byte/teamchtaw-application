@@ -15,7 +15,7 @@ it("keeps the analytical route light and restores full page data when leaving it
   const polls = vi.spyOn(pollsService, "all").mockResolvedValue([]);
   const groups = vi.spyOn(groupsService, "list").mockResolvedValue([]);
   vi.spyOn(usersService, "stats").mockResolvedValue({ totalUsers: 1, approvedUsers: 1, pendingUsers: 0, groups: 0, messages: 0, polls: 0 });
-  window.history.replaceState(null, "", "/admin");
+  window.history.replaceState(null, "", "/admin/analytics");
   await useCommunity.getState().sync();
   expect(users).not.toHaveBeenCalled(); expect(polls).not.toHaveBeenCalled(); expect(groups).not.toHaveBeenCalled();
   window.history.replaceState(null, "", "/login");

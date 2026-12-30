@@ -1,6 +1,6 @@
 "use client";
 import { DeleteContent } from "@/components/delete-content";
-import { useEffect, useState, type MouseEvent } from "react";
+import { Fragment, useEffect, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
@@ -15,8 +15,11 @@ import {
   MessageCircle,
   Hash,
   Plus,
+  Images,
 } from "lucide-react";
 import { useCommunity } from "@/stores/community";
+import { useNotifications } from "@/stores/notifications";
+import { notificationsService } from "@/services/notifications.service";
 import { useCopy } from "@/lib/i18n";
 import { Avatar, Empty, attempt } from "@/components/shared";
 import { Button } from "@/components/ui/button";
@@ -66,11 +69,24 @@ export function ChatScreen({ groupId, focusMessage, focusPoll }: { groupId?: str
   );
   const group = groups.find((g) => g.id === groupId);
   const messages = store.messages.filter((m) => m.groupId === group?.id);
+  // Un élève ne voit la liste des membres que dans les groupes privés.
+  const hideMembers = !!group?.isGeneral && user?.role === "USER";
   const history = groupId ? store.history[groupId] : undefined;
   const loadHistory = store.loadHistory;
   useEffect(() => {
     if (groupId) void loadHistory(groupId);
   }, [groupId, loadHistory]);
+  // Ouvrir la discussion marque ses messages comme lus : la pastille du groupe disparaît.
+  const unreadHere = useNotifications(state => state.items
+    .filter(item => item.groupId === groupId && !item.readAt && (item.type === "MESSAGE" || item.type === "MENTION"))
+    .map(item => item.id).join(","));
+  useEffect(() => {
+    if (!unreadHere) return;
+    for (const id of unreadHere.split(","))
+      void notificationsService.read(id)
+        .then(result => useNotifications.getState().read(id, new Date().toISOString(), result.unreadCount))
+        .catch(() => {});
+  }, [unreadHere]);
   const targetMessage = messages.find((message) => message.id === focusMessage || (!!focusPoll && message.pollId === focusPoll))?.id;
   const { viewport: chatViewportRef, content: chatContentRef, unread: unreadCount, latest: showLatest, older: loadOlderMessages } = useConversationScroll({ groupId: group?.id, ownerId: user?.principalAdminId ?? user?.id, messages,
     loaded: history?.loaded ?? false, loading: history?.loading ?? false, hasOlder: Boolean(history?.nextCursor),
@@ -196,14 +212,14 @@ export function ChatScreen({ groupId, focusMessage, focusPoll }: { groupId?: str
             </div>
             <button
               className="icon-button"
-              aria-label={t("Voir les membres")}
-              title={t("Voir les membres du groupe")}
+              aria-label={hideMembers ? t("Photos partagées") : t("Voir les membres")}
+              title={hideMembers ? t("Photos partagées") : t("Voir les membres du groupe")}
               onClick={() => {
                 setInfo(true);
                 void store.loadHistory(group.id);
               }}
             >
-              <Users size={20} />
+              {hideMembers ? <Images size={20} /> : <Users size={20} />}
             </button>
             {user.role === "ADMIN" && !group.isGeneral && (
               <button
@@ -264,22 +280,40 @@ export function ChatScreen({ groupId, focusMessage, focusPoll }: { groupId?: str
                 store.people.find((u) => u.id === m.authorId) ??
                 store.users.find((u) => u.id === m.authorId);
               const mine = m.authorId === user.id;
+              // Un nouveau jour ouvre une nouvelle série et affiche un séparateur avec la date.
+              const day = new Date(m.createdAt).toDateString();
+              const newDay = index === 0 || new Date(messages[index - 1].createdAt).toDateString() !== day;
               const grouped =
+                !newDay &&
                 messages[index - 1]?.authorId === m.authorId &&
                 messages[index - 1]?.kind !== "system" &&
                 new Date(m.createdAt).getTime() -
                   new Date(messages[index - 1].createdAt).getTime() <
                   300000;
               const poll = m.poll ?? store.polls.find((p) => p.id === m.pollId);
+              // Dernier message d'une série : c'est à côté de lui que la photo apparaît sur téléphone.
+              const next = messages[index + 1];
+              const lastOfSeries = !next || next.authorId !== m.authorId || next.kind === "system" || new Date(next.createdAt).toDateString() !== day ||
+                new Date(next.createdAt).getTime() - new Date(m.createdAt).getTime() >= 300000;
               return (
+                <Fragment key={m.id}>
+                {newDay && (
+                  <div className="day-separator">
+                    {day === new Date().toDateString()
+                      ? t("Aujourd’hui")
+                      : new Date(m.createdAt).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "long", year: "numeric" })}
+                    {" · "}
+                    {new Date(m.createdAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}
+                  </div>
+                )}
                 <div
-                  key={m.id}
                   id={"message-" + m.id}
                   data-message-id={m.id}
                   className={`message-row ${mine ? "mine" : ""} ${grouped ? "grouped" : ""} ${targetMessage === m.id ? scrollStyles.focused : ""}`}
                   data-focused-message={targetMessage === m.id || undefined}
                 >
                   {!mine && !grouped && <Avatar user={sender} size="small-avatar" />}
+                  {!mine && <span className="message-photo">{lastOfSeries && <Avatar user={sender} size="small-avatar" />}</span>}
                   <div className="message-body">
                     {!grouped && (
                       <div className="sender">
@@ -316,6 +350,7 @@ export function ChatScreen({ groupId, focusMessage, focusPoll }: { groupId?: str
                     </div>
                   </div>
                 </div>
+                </Fragment>
               );
             })}
             {!messages.length && history?.loaded && (
@@ -373,7 +408,7 @@ export function ChatScreen({ groupId, focusMessage, focusPoll }: { groupId?: str
           )}
           <Modal open={info} onClose={() => setInfo(false)} title={group.name}>
             <p className="muted">{group.description}</p>
-            <GroupMembers key={group.id} group={group} />
+            {!hideMembers && <GroupMembers key={group.id} group={group} />}
             <SharedMoments key={`media-${group.id}`} groupId={group.id} name={group.name} />
             {user.role === "ADMIN" && (
               <Button asChild>

@@ -47,3 +47,5 @@
   .screen { padding-inline: 20px; }
   .header { gap: 12px; }
 }
+/* Sur la photo de fond, le second bouton reste plein pour être lisible */
+.action:global(.btn-secondary) { background: var(--surface); }

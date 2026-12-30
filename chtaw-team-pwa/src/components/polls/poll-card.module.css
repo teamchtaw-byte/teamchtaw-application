@@ -21,3 +21,16 @@
 .footer button { min-height:40px; }
 @media(max-width:480px) { .card:global(.poll-card) { padding:13px; border-radius:15px; } .card :global(.poll-label) { flex-wrap:wrap; } .card :global(.poll-label)>b { max-width:100%; } }
 @media(prefers-reduced-motion:no-preference) { .card :global(.poll-progress) { transition:width .25s ease; } .option { transition:border-color .15s ease,box-shadow .15s ease; } }
+/* Horaires de séance : une ligne par créneau */
+.slotOption { display: block; width: 100%; min-height: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; }
+.slotOption[aria-pressed="true"] { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.slotOption:disabled { cursor: default; }
+.slotOption:disabled .when { opacity: .6; }
+.slot { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.check { display: grid; place-items: center; flex: 0 0 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line); }
+.slotOption[aria-pressed="true"] .check { border-color: var(--primary); background: var(--primary); color: #fff; }
+.when { display: grid; flex: 1; min-width: 0; line-height: 1.35; }
+.when strong { font-size: 15px; text-transform: capitalize; }
+.when span { font-size: 13px; color: var(--muted); }
+.slot b { flex-shrink: 0; font-size: 12px; font-weight: 650; color: var(--muted); white-space: nowrap; }
+.slot b[data-open="true"] { color: var(--primary); }

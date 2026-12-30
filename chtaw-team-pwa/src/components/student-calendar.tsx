@@ -27,16 +27,20 @@ function MonthlyCalendar() {
     return () => { clearInterval(timer); window.removeEventListener("focus", update); };
   }, []);
   const byDay = useMemo(() => {
-    const days = new Map<string, typeof entries>();
+    // Une ligne par horaire réservé.
+    const days = new Map<string, { entry: (typeof entries)[number]; slot: (typeof entries)[number]["slots"][number] }[]>();
     const seen = new Set<string>();
     for (const entry of entries) {
-      const slot = entry.slots.find(slot => slot.id === entry.selectedSlotId);
-      if (!slot?.startsAt || seen.has(entry.sessionId)) continue;
-      seen.add(entry.sessionId);
-      const day = calendarDay(slot.startsAt);
-      days.set(day, [...(days.get(day) ?? []), entry]);
+      if (!entry.selectedSlotId) continue;
+      for (const slot of entry.slots) {
+        const key = `${entry.sessionId}:${slot.id}`;
+        if (!slot.startsAt || seen.has(key)) continue;
+        seen.add(key);
+        const day = calendarDay(slot.startsAt);
+        days.set(day, [...(days.get(day) ?? []), { entry, slot }]);
+      }
     }
-    for (const rows of days.values()) rows.sort((a, b) => (a.slots[0]?.startsAt ?? "").localeCompare(b.slots[0]?.startsAt ?? ""));
+    for (const rows of days.values()) rows.sort((a, b) => a.slot.startsAt!.localeCompare(b.slot.startsAt!));
     return days;
   }, [entries]);
   const first = calendarWeek(month + "-01");
@@ -60,14 +64,13 @@ function MonthlyCalendar() {
       {loading && <p role="status" className="small muted">{t("Chargement…")}</p>}
       {error && <div role="alert"><p>{t("Le calendrier n’a pas pu être actualisé.")}</p><Button variant="secondary" onClick={retry}>{t("Réessayer")}</Button></div>}
       {!loading && !error && !byDay.get(selected)?.length && <p className={`small muted ${styles.empty}`}>{english ? "No sessions on this day." : "Aucune séance ce jour-là."}</p>}
-      {(byDay.get(selected) ?? []).map(entry => {
-        const slot = entry.slots.find(slot => slot.id === entry.selectedSlotId)!;
+      {(byDay.get(selected) ?? []).map(({ entry, slot }) => {
         const start = Date.parse(slot.startsAt!);
         const finish = slot.endsAt ? Date.parse(slot.endsAt) : start + 90 * 60000;
         const state = entry.status === "CANCELLED" ? "CANCELLED" : entry.status === "COMPLETED" || finish <= now ? "COMPLETED" : start <= now ? "IN_PROGRESS" : "UPCOMING";
         const labels = english ? { UPCOMING: "Upcoming", IN_PROGRESS: "In progress", COMPLETED: "Completed", CANCELLED: "Cancelled" } : { UPCOMING: "À venir", IN_PROGRESS: "En cours", COMPLETED: "Achevée", CANCELLED: "Annulée" };
         const time = (value: number) => new Date(value).toLocaleTimeString(locale, { timeZone: CALENDAR_TIME_ZONE, hour: "2-digit", minute: "2-digit" });
-        return <CalendarSessionCard key={entry.sessionId} title={entry.title} state={state} label={labels[state]} groups={entry.groups.map(group => group.name).join(" · ")} organizer={`${entry.organizer.firstName} ${entry.organizer.lastName}`}>
+        return <CalendarSessionCard key={`${entry.sessionId}:${slot.id}`} title={entry.title} state={state} label={labels[state]} groups={entry.groups.map(group => group.name).join(" · ")} organizer={`${entry.organizer.firstName} ${entry.organizer.lastName}`}>
           <p className={styles.time}><time dateTime={slot.startsAt!}>{time(start)}</time><span aria-hidden="true"> – </span><time dateTime={new Date(finish).toISOString()}>{time(finish)}</time></p>
         </CalendarSessionCard>;
       })}

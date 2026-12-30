@@ -12,6 +12,8 @@ import { PollVoteResults } from "../admin/poll-vote-results";
 import { Modal } from "../ui/dialog";
 import dialogStyles from "./poll-dialog.module.css";
 import styles from "./poll-card.module.css";
+const slotTime = (value: string | number, locale: string) => new Date(value).toLocaleTimeString(locale, { timeZone: "Africa/Tunis", hour: "2-digit", minute: "2-digit" });
+
 export function PollCard({ poll, hideDeleteAction = false, readOnly = false }: { poll: Poll; showResults?: boolean; hideDeleteAction?: boolean; readOnly?: boolean }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [voting, setVoting] = useState(false);
@@ -32,10 +34,9 @@ export function PollCard({ poll, hideDeleteAction = false, readOnly = false }: {
   const globallyClosed = (!!poll.status && poll.status !== "OPEN") || (isSession
     ? poll.options.every(option => !option.startsAt || Date.parse(option.startsAt) <= now)
     : (!!poll.endsAt && Date.parse(poll.endsAt) <= now) || !!poll.attendanceLockedAt);
-  const closed = (!!poll.status && poll.status !== "OPEN") || (isSession
-    ? !!mine?.attendanceLocked || !!poll.participationLockedUserIds?.includes(store.session?.userId ?? "") || (mine?.optionIds.length ?? 0) > 1 ||
-      !!mine?.optionIds.some((id) => { const o = poll.options.find((o) => o.id === id); return !o?.startsAt || Date.parse(o.startsAt) <= now; })
-    : (!!poll.endsAt && Date.parse(poll.endsAt) <= now) || !!poll.attendanceLockedAt);
+  // Séance : chaque horaire se ferme à son début ; le serveur refuse de retirer un horaire déjà pointé.
+  const closed = (!!poll.status && poll.status !== "OPEN") || (!isSession
+    && ((!!poll.endsAt && Date.parse(poll.endsAt) <= now) || !!poll.attendanceLockedAt));
   const adminSession =
     poll.type === "SESSION" &&
     store.users.find((u) => u.id === store.session?.userId)?.role !== "USER";
@@ -54,12 +55,11 @@ export function PollCard({ poll, hideDeleteAction = false, readOnly = false }: {
       {isSession && !!poll.groups?.length && <p className="small muted">{t("Groupes concernés")} : {poll.groups.map(group => group.name).join(" · ")}</p>}
       {!readOnly && !hideDeleteAction && <DeleteContent poll={poll} />}
       {poll.description && <p>{poll.description}</p>}
-      {isSession && (mine?.optionIds.length ?? 0) > 1 && <p role="status">{t("Votes historiques multiples : contactez l’organisateur pour régulariser votre choix.")}</p>}
       {poll.status === "CANCELLED" && (
         <p role="status">{t("Séance annulée · Exclue du calcul des absences")}</p>
       )}
       <p className="tiny muted">
-        {(isSession || poll.singleChoice) ? t("Une seule réponse") : t("Plusieurs réponses possibles")}
+        {(!isSession && poll.singleChoice) ? t("Une seule réponse") : t("Plusieurs réponses possibles")}
         {globallyClosed
           ? t(" · Terminé")
           : !isSession && poll.endsAt
@@ -74,7 +74,7 @@ export function PollCard({ poll, hideDeleteAction = false, readOnly = false }: {
           const full = isSession && o.capacity != null && count >= o.capacity;
           return (
             <button
-              className={`poll-option ${styles.option} ${choices.includes(o.id) ? "selected" : ""}`}
+              className={`poll-option ${isSession ? styles.slotOption : styles.option} ${choices.includes(o.id) ? "selected" : ""}`}
               key={o.id}
               aria-label={o.label}
               aria-pressed={choices.includes(o.id)}
@@ -82,39 +82,37 @@ export function PollCard({ poll, hideDeleteAction = false, readOnly = false }: {
               disabled={readOnly || (!!mine && !editing) || closed || voting || adminSession || slotClosed || (isSession && !mine?.optionIds.includes(o.id) && (full || o.capacity == null))}
               onClick={() =>
                 setSelected(
-                  (isSession || poll.singleChoice)
-                    ? (isSession && selected.includes(o.id) ? [] : [o.id])
+                  !isSession && poll.singleChoice
+                    ? [o.id]
                     : selected.includes(o.id)
                       ? selected.filter((id) => id !== o.id)
                       : [...selected, o.id],
                 )
               }
             >
-              <span className="poll-progress" style={{ width: `${percent}%` }} aria-hidden="true" />
-              <span className="poll-label">
-                <span>
-                  {choices.includes(o.id) ? <Check size={15} /> : <span className="radio-dot" />}
-                  {o.startsAt ? (
-                    <span className="session-option-text">
-                      {o.label}
-                      <small>
-                        {new Date(o.startsAt).toLocaleString(locale, { timeZone: "Africa/Tunis" })} – {new Date(o.endsAt ?? Date.parse(o.startsAt) + 5400000).toLocaleTimeString(locale, {timeZone:"Africa/Tunis",hour:"2-digit",minute:"2-digit"})}
-                        {isSession ? (o.endsAt && o.startsAt && Date.parse(o.endsAt) - Date.parse(o.startsAt) !== 5400000 ? ` · ${Math.round((Date.parse(o.endsAt) - Date.parse(o.startsAt)) / 60000)} min (historique)` : " · 1 h 30") : ""}
-                      </small>
-                    </span>
-                  ) : (
-                    o.label
-                  )}
+              {isSession && o.startsAt ? (
+                // Séance : le jour, l'heure et les places. Rien d'autre.
+                <span className={styles.slot}>
+                  <span className={styles.check} aria-hidden="true">{choices.includes(o.id) && <Check size={14} />}</span>
+                  <span className={styles.when}>
+                    <strong>{new Date(o.startsAt).toLocaleDateString(locale, { timeZone: "Africa/Tunis", weekday: "short", day: "numeric", month: "short" })}</strong>
+                    <span>{slotTime(o.startsAt, locale)} – {slotTime(o.endsAt ?? Date.parse(o.startsAt) + 5400000, locale)}{/^Horaire \d+$/.test(o.label) ? "" : ` · ${o.label}`}{o.room ? ` · ${o.room}` : ""}</span>
+                  </span>
+                  <b id={`slot-state-${o.id}`} data-open={!slotClosed && !full && poll.status === "OPEN"}>{slotClosed || poll.status === "CLOSED" || poll.status === "CANCELLED" ? t("Clôturé") : full ? t("Complet") : o.capacity == null ? t("Capacité à définir") : t("{count} places disponibles", { count: Math.max(0, o.capacity - count) })}</b>
                 </span>
-                {isSession && <b id={`slot-state-${o.id}`}>{count} / {o.capacity ?? "?"} · {slotClosed || poll.status === "CLOSED" || poll.status === "CANCELLED" ? t("Clôturé") : full ? t("Complet") : o.capacity == null ? t("Capacité à définir") : t("Ouvert")}</b>}
-                {!isSession && <b>{count} · {percent}%</b>}
-              </span>
-              {isSession && <span className={styles.optionStats}>{t("{count} votes",{count})} · {percent}%{o.capacity != null && <> · {t("{count} places disponibles",{count:Math.max(0,o.capacity-count)})}</>}</span>}
+              ) : (<>
+                <span className="poll-progress" style={{ width: `${percent}%` }} aria-hidden="true" />
+                <span className="poll-label">
+                  <span>{choices.includes(o.id) ? <Check size={15} /> : <span className="radio-dot" />}{o.label}</span>
+                  {isSession && <b id={`slot-state-${o.id}`}>{t("Capacité à définir")}</b>}
+                  {!isSession && <b>{count} · {percent}%</b>}
+                </span>
+              </>)}
             </button>
           );
         })}
       </div>
-      <p className={styles.caption}>{t(stats.participantCount ? "Les pourcentages représentent la part des participants, pas le taux de remplissage." : "Aucun vote pour le moment.")}</p>
+      {!isSession && <p className={styles.caption}>{t(stats.participantCount ? "Les pourcentages représentent la part des participants, pas le taux de remplissage." : "Aucun vote pour le moment.")}</p>}
       <div className={`row between ${styles.footer}`}>
         <span className="tiny muted">
           {t(stats.participantCount === 1 ? "{count} participant" : "{count} participants", { count: stats.participantCount })}

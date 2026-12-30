@@ -1,4 +1,5 @@
 "use client";
+import { RoomsManager } from "./rooms-manager";
 import { useCopy } from "@/lib/i18n";
 import Link from "next/link";
 import { useState } from "react";
@@ -137,6 +138,7 @@ function AdminWorkspace({
             <Link href="/admin/groups"> {copy("Revenir aux groupes")} </Link>
           </Empty>
         ))}
+      {page === "polls" && <RoomsManager />}
       {page === "polls" && <SessionPollsScreen pollsOnly createSession={createSession} />}
       {editing && (
         <GroupEditor

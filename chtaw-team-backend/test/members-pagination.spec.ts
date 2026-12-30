@@ -15,24 +15,24 @@ function setup(total = 1000) {
   return { service, tx, access, db };
 }
 const actor = { id: "test-admin", role: "ADMIN" } as Actor;
-it("reads only six records, applies filters in the database and returns counts without loading the directory", async () => {
+it("reads only twenty records, applies filters in the database and returns counts without loading the directory", async () => {
   const { service, tx, access } = setup();
   const query = plainToInstance(MembersQueryDto, { page: "2", search: "Nadia Team", status: "PENDING", order: "oldest", groupId: "11111111-1111-4111-8111-111111111111", from: "2026-11-01T00:00:00.000Z", before: "2026-12-01T00:00:00.000Z" });
   expect(await validate(query)).toHaveLength(0);
   const result = await service.members(actor, query);
   expect(access.actor).toHaveBeenCalledWith(tx, actor, true, true);
-  expect(tx.user.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 6, skip: 6, orderBy: [{ joinedAt: "asc" }, { id: "asc" }],
+  expect(tx.user.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 20, skip: 20, orderBy: [{ joinedAt: "asc" }, { id: "asc" }],
     where: expect.objectContaining({ status: "PENDING", role: "USER", memberships: { some: { groupId: query.groupId } }, AND: expect.any(Array), joinedAt: { gte: new Date(query.from!), lt: new Date(query.before!) } }) }));
   expect(tx.user.count).toHaveBeenCalledWith({ where: expect.objectContaining({ role: "USER" }) });
   expect(tx.user.groupBy).toHaveBeenCalledWith(expect.objectContaining({ where: { role: "USER" } }));
   expect(tx.user.findMany.mock.calls[0][0].where.AND).toHaveLength(2);
-  expect(result).toMatchObject({ page: 2, pageSize: 6, total: 1000, counts: { ALL: 1000, APPROVED: 700, PENDING: 200, REJECTED: 100 } });
+  expect(result).toMatchObject({ page: 2, pageSize: 20, total: 1000, counts: { ALL: 1000, APPROVED: 700, PENDING: 200, REJECTED: 100 } });
 });
 it("clamps the last page after deletions", async () => {
-  const { service, tx } = setup(7);
+  const { service, tx } = setup(27);
   const result = await service.members(actor, plainToInstance(MembersQueryDto, { page: 167 }));
   expect(result.page).toBe(2);
-  expect(tx.user.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 6, skip: 6 }));
+  expect(tx.user.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 20, skip: 20 }));
 });
 it("checks authorization before querying users", async () => {
   const { service, tx, access } = setup();

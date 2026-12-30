@@ -361,6 +361,17 @@ describe("API réelle PostgreSQL et Socket.IO", () => {
     expect((await api().get("/api/v1/groups").set(auth(member)).expect(200)).body).toHaveLength(1);
     await api().get(`/api/v1/groups/${privateId}/messages`).set(auth(member)).expect(403);
   });
+  it("ne donne pas l'annuaire du groupe général à un élève", async () => {
+    const other = await db.user.create({ data: { email: `autre-${randomUUID()}@test.invalid`, passwordHash: "x", firstName: "Autre", lastName: "Eleve", role: "USER", status: "APPROVED" } });
+    await db.groupMember.create({ data: { groupId: generalId, userId: other.id } });
+    const seen = async (token: string) => ((await api().get(`/api/v1/groups/${generalId}`).set({ Authorization: `Bearer ${token}` }).expect(200)).body.members as { id: string }[]).map(person => person.id);
+    const student = await seen(member.accessToken);
+    expect(student).toContain(member.user.id);
+    expect(student).toContain(admin.user.id);
+    expect(student).not.toContain(other.id);
+    expect(await seen(admin.accessToken)).toContain(other.id);
+    await db.user.delete({ where: { id: other.id } });
+  });
   it("affecte un membre sans doublon", async () => {
     await api()
       .put(`/api/v1/groups/${privateId}/members/${member.user.id}`)

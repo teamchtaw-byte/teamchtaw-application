@@ -3,7 +3,7 @@ import { useCopy, currentLanguage } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 import { attendanceSlotStarted } from "@/features/attendance-time";
 import Link from "next/link";
-import { ArrowLeft, CalendarDays, RefreshCw, Save, Search } from "lucide-react";
+import { ArrowLeft, CalendarDays, CircleCheck, RefreshCw, Save, Search } from "lucide-react";
 import {
   attendanceService,
   type AttendanceEntry,
@@ -19,6 +19,7 @@ import { Avatar, Empty, attempt } from "@/components/shared";
 import { tablePage } from "@/lib/pagination";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { AttendanceBadge, LoadState, useRemote } from "./attendance-panel";
+import { usePendingScans } from "@/hooks/use-pending-scans";
 
 type Student = Roster["slots"][number]["students"][number];
 const formatDate = (value: string) =>
@@ -55,6 +56,7 @@ export function AttendanceRosterPage({
     return () => { clearInterval(timer); window.removeEventListener("focus", update); };
   }, []);
   const data = remote.data;
+  const scans = usePendingScans(actor?.role === "ADMIN");
   const slot = data?.slots.find((s) => s.id === slotId) ?? data?.slots[0];
   const slotStarted = attendanceSlotStarted(slot?.startsAt, now);
   const invalidDrafts = Object.values(drafts).some((draft) => !attendanceSlotStarted(data?.slots.find((candidate) => candidate.id === draft.optionId)?.startsAt, now));
@@ -78,6 +80,22 @@ export function AttendanceRosterPage({
       window.confirm(copy("Actualiser la liste et abandonner les modifications non enregistrées ?"))
     )
       refresh();
+  };
+  // Confirme le scan d’un élève sans toucher aux autres pointages en cours de saisie.
+  const confirmScan = async (scanId: string, key: string) => {
+    setSaving(true);
+    try {
+      if (await attempt(() => scans.approve(scanId), copy("Présence confirmée."))) {
+        setDrafts((current) => {
+          const next = { ...current };
+          delete next[key];
+          return next;
+        });
+        remote.refresh();
+      }
+    } finally {
+      setSaving(false);
+    }
   };
   const selectSlot = (id: string) => {
     const url = new URL(window.location.href);
@@ -268,35 +286,48 @@ export function AttendanceRosterPage({
                   {visiblePage.items.map((student) => {
                     const key = `${student.user.id}:${slot!.id}`;
                     const selected = drafts[key]?.status ?? student.attendance;
+                    const scan = student.attendance === "NON_VERIFIE" ? scans.find(student.user.id, slot!.id) : undefined;
                     return (
                       <tr
                         key={key}
                         role="row"
-                        className={drafts[key] ? "roster-row-dirty" : undefined}
+                        className={[drafts[key] && "roster-row-dirty", scan && "roster-row-scanned"].filter(Boolean).join(" ") || undefined}
                       >
                         <td role="cell" data-label={copy("Étudiant")}>
                           <div className="roster-identity"><Avatar user={student.user} /><strong>
                             {student.user.firstName} {student.user.lastName}
                           </strong></div>
+                          {scan && (
+                            <div className="roster-scan" role="status">
+                              <CircleCheck size={22} aria-hidden="true" />
+                              <span>
+                                <strong>{copy("A scanné, à confirmer")}</strong>
+                                <small>{copy("QR scanné le")} {formatDate(scan.scannedAt)}</small>
+                              </span>
+                              <Button type="button" size="sm" disabled={disabled || !slotStarted} onClick={() => void confirmScan(scan.id, key)}>
+                                {copy("Confirmer")}
+                              </Button>
+                            </div>
+                          )}
                           {drafts[key] && (
                             <span className="roster-draft-label"> {copy("Non enregistré")} </span>
                           )}
                         </td>
-                        <td role="cell" data-label={copy("Inscription")}>
+                        <td role="cell" data-label={copy("Inscription")} className={!data.mandatoryAttendance || student.voted ? "roster-cell-voted" : undefined}>
                           {!data.mandatoryAttendance || student.voted
                             ? copy("A voté pour ce créneau")
                             : student.hasVoted
                               ? copy("A voté pour un autre créneau")
                               : copy("N’a pas voté")}
                         </td>
-                        <td role="cell" data-label={copy("Statut global")}>
+                        <td role="cell" data-label={copy("Statut global")} className="roster-cell-global">
                           <AttendanceBadge value={student.final} global />
                           <span className="roster-absence-total">
                             {student.absences} {copy("absence")} {student.absences !== 1 ? "s" : ""}{" "}
                             {copy("cumulée")} {student.absences !== 1 ? "s" : ""}
                           </span>
                         </td>
-                        <td role="cell" data-label={copy("Pointage")}>
+                        <td role="cell" data-label={copy("Pointage")} className="roster-cell-marks">
                           <div
                             className="attendance-mark-actions roster-mark-actions"
                             role="group"

@@ -13,7 +13,7 @@ import { AccessService, Actor } from "../common/access";
 import { accountSelect as userSelect } from "../common/presenters";
 import { UsersQueryDto } from "../common/query.dto";
 import { MembersQueryDto } from "./members-query.dto";
-import { TABLE_PAGE_SIZE } from "../common/pagination";
+import { MEMBERS_PAGE_SIZE } from "../common/pagination";
 export class ProfileDto {
   @ApiPropertyOptional()
   @ValidateIf((_object, value: unknown) => value !== undefined)
@@ -54,6 +54,7 @@ export class UsersService {
         ...base,
         status: query.status,
         ...(query.groupId ? { memberships: { some: { groupId: query.groupId } } } : {}),
+        ...(query.schoolId ? { establishmentId: query.schoolId } : {}),
         ...(query.from || query.before ? { joinedAt: {
           ...(query.from ? { gte: new Date(query.from) } : {}),
           ...(query.before ? { lt: new Date(query.before) } : {}),
@@ -65,16 +66,19 @@ export class UsersService {
         ] })),
       };
       const total = await tx.user.count({ where });
-      const page = Math.min(query.page, Math.max(1, Math.ceil(total / TABLE_PAGE_SIZE)));
+      const page = Math.min(query.page, Math.max(1, Math.ceil(total / MEMBERS_PAGE_SIZE)));
       const direction = query.order === "oldest" ? "asc" : "desc";
       const [items, statuses] = await Promise.all([
-        tx.user.findMany({ where, select: userSelect, orderBy: [{ joinedAt: direction }, { id: direction }],
-          skip: (page - 1) * TABLE_PAGE_SIZE, take: TABLE_PAGE_SIZE }),
+        tx.user.findMany({ where, select: userSelect, orderBy: query.order === "school"
+          // Les élèves sans lycée officiel arrivent à la fin.
+          ? [{ establishment: { name: "asc" } }, { lastName: "asc" }, { firstName: "asc" }, { id: "asc" }]
+          : [{ joinedAt: direction }, { id: direction }],
+          skip: (page - 1) * MEMBERS_PAGE_SIZE, take: MEMBERS_PAGE_SIZE }),
         tx.user.groupBy({ by: ["status"], where: base, _count: { _all: true } }),
       ]);
       const counts = { ALL: 0, PENDING: 0, APPROVED: 0, REJECTED: 0 };
       for (const entry of statuses) { counts[entry.status] = entry._count._all; counts.ALL += entry._count._all; }
-      return { items, total, page, pageSize: TABLE_PAGE_SIZE, counts };
+      return { items, total, page, pageSize: MEMBERS_PAGE_SIZE, counts };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
   }
   list(actor: Actor, query: UsersQueryDto) {

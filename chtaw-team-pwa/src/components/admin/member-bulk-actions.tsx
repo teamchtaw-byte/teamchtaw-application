@@ -29,7 +29,7 @@ export function MemberBulkActions({ selected, onDone, clear, onBusy }: {
   const title = action === "accept" ? "Accepter les membres sélectionnés" : action === "ban" ? "Bannir les membres sélectionnés" : "Ajouter les membres sélectionnés au groupe";
   if (!store.users.some((user) => user.id === owner && user.role === "ADMIN")) return null;
   return <>
-    <div className={styles.toolbar} aria-label={t("Actions sur les membres sélectionnés")}>
+    <div className={styles.toolbar} data-empty={!selected.length} aria-label={t("Actions sur les membres sélectionnés")}>
       <strong>{t("{count} sélectionné(s)", { count: selected.length })}</strong>
       <div className="row wrap">
         <Button size="sm" disabled={busy || !waiting.length} onClick={() => { setReport(undefined); setAction("accept"); }}><Check size={15} />{t("Accepter")} ({waiting.length})</Button>

@@ -142,6 +142,12 @@ model User {
   absenceState           AbsenceState?
   absenceAlerts          AbsenceAlert[]
   sessionParticipants    SessionParticipant[]
+  presenceScans          PresenceScan[]          @relation("PresenceScanStudent")
+  decidedPresenceScans   PresenceScan[]          @relation("PresenceScanDecider")
+  payments               Payment[]               @relation("PaymentStudent")
+  decidedPayments        Payment[]               @relation("PaymentDecider")
+  sessionSettlements SessionSettlement[] @relation("SettlementStudent")
+  settlementDecisions SessionSettlement[] @relation("SettlementDecider")
   sessionAttendanceEdits SessionAttendanceEdit[]
   admissionDecisions AdmissionDecision[] @relation("AdmissionSubject")
   admissionReviews AdmissionDecision[] @relation("AdmissionActor")
@@ -361,6 +367,7 @@ model OrganizerAbsenceAlert {
 }
 
 model PollOption {
+  room String? @db.VarChar(60)
   calendarEntries SessionCalendarEntry[]
   id         String           @id @default(uuid()) @db.Uuid
   pollId     String           @db.Uuid
@@ -374,6 +381,8 @@ model PollOption {
   notificationUpdatedAt DateTime @default(now()) @updatedAt
   marks      SessionMark[]
   selections PollVoteOption[]
+  presenceScans PresenceScan[]
+  settlements   SessionSettlement[]
 
   @@unique([pollId, label])
   @@unique([id, pollId])
@@ -625,8 +634,72 @@ model ModerationReport {
   @@index([status, createdAt, id])
 }
 
-// Code à 6 chiffres envoyé par e-mail pour vérifier l'adresse (remplace le lien Firebase).
-// Seul l'empreinte HMAC du code est stockée ; une ligne par utilisateur, remplacée à chaque envoi.
+enum PresenceScanStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// Scan du QR affiché à l'entrée : la présence n'est enregistrée qu'après accord de l'administrateur.
+model PresenceScan {
+  id          String             @id @default(uuid()) @db.Uuid
+  userId      String             @db.Uuid
+  user        User               @relation("PresenceScanStudent", fields: [userId], references: [id], onDelete: Cascade)
+  optionId    String             @db.Uuid
+  option      PollOption         @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  status      PresenceScanStatus @default(PENDING)
+  scannedAt   DateTime           @default(now())
+  decidedAt   DateTime?
+  decidedById String?            @db.Uuid
+  decidedBy   User?              @relation("PresenceScanDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@unique([userId, optionId])
+  @@index([status, scannedAt])
+}
+
+model PresenceSetting {
+  id                 Int @id @default(1)
+  opensMinutesBefore Int @default(30)
+}
+
+enum PaymentKind {
+  SESSION
+  ACCESS
+}
+
+enum PaymentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// Montants en millimes (1 DT = 1000). Une déclaration d'élève ne compte qu'après accord de l'administrateur.
+model Payment {
+  id          String        @id @default(uuid()) @db.Uuid
+  userId      String        @db.Uuid
+  user        User          @relation("PaymentStudent", fields: [userId], references: [id], onDelete: Restrict)
+  kind        PaymentKind
+  amount      Int
+  status      PaymentStatus @default(PENDING)
+  createdAt   DateTime      @default(now())
+  decidedAt   DateTime?
+  decidedById String?       @db.Uuid
+  decidedBy   User?         @relation("PaymentDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([userId, status])
+  @@index([status, createdAt])
+}
+
+// Historique du prix : un changement ne modifie pas ce qui est dû pour les séances passées.
+model SessionPrice {
+  id        String   @id @default(uuid()) @db.Uuid
+  amount    Int
+  validFrom DateTime @default(now())
+}
+
+
+// Code à 6 chiffres envoyé par e-mail pour vérifier l’adresse (remplace le lien Firebase).
+// Seul l’empreinte HMAC du code est stockée ; une ligne par utilisateur, remplacée à chaque envoi.
 model EmailVerificationCode {
   userId       String   @id @db.Uuid
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -638,4 +711,26 @@ model EmailVerificationCode {
   sentInWindow Int      @default(1)
 
   @@index([expiresAt])
+}
+
+// Paiement d'une séance fixé à la main par l'admin ; il prime sur le calcul automatique.
+model SessionSettlement {
+  userId      String     @db.Uuid
+  user        User       @relation("SettlementStudent", fields: [userId], references: [id], onDelete: Cascade)
+  optionId    String     @db.Uuid
+  option      PollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  paid        Boolean
+  amount      Int?
+  decidedAt   DateTime   @default(now())
+  decidedById String?    @db.Uuid
+  decidedBy   User?      @relation("SettlementDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@id([userId, optionId])
+  @@index([optionId])
+}
+
+// Unicité sans tenir compte de la casse : imposée par la migration SQL.
+model Room {
+  id   String @id @default(uuid()) @db.Uuid
+  name String @db.VarChar(60)
 }

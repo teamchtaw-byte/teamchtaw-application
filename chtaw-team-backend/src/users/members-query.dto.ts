@@ -11,10 +11,12 @@ export class MembersQueryDto {
   status?: AccountStatus;
   @IsOptional() @IsUUID()
   groupId?: string;
+  @IsOptional() @IsUUID()
+  schoolId?: string;
   @IsOptional() @IsISO8601({ strict: true })
   from?: string;
   @IsOptional() @IsISO8601({ strict: true })
   before?: string;
-  @IsIn(["recent", "oldest"])
-  order: "recent" | "oldest" = "recent";
+  @IsIn(["recent", "oldest", "school"])
+  order: "recent" | "oldest" | "school" = "recent";
 }

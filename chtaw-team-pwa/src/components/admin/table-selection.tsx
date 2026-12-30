@@ -28,7 +28,7 @@ export function PageSelection({ ids, selected, label, disabled, onChange }: {
 
 export function SelectionToolbar({ count, clear, busy = false, children }: { count: number; clear: () => void; busy?: boolean; children?: ReactNode }) {
   const { t } = useCopy();
-  return <div className={styles.toolbar}>
+  return <div className={styles.toolbar} data-empty={!count}>
     <div className="row between wrap">
       <strong role="status">{t("{count} sélectionné(s)", { count })}</strong>
       <div className="row wrap">{children}<Button size="sm" variant="ghost" disabled={busy || !count} onClick={clear}>{t("Effacer la sélection")}</Button></div>

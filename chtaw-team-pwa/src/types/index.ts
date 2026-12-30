@@ -44,6 +44,7 @@ export interface GroupMember {
 export interface PollOption {
   voteCount?: number;
   capacity?: number | null;
+  room?: string | null;
   id: string;
   label: string;
   startsAt?: string | null;

@@ -1,3 +1,4 @@
+import { RoomsController } from "./rooms";
 import {
   Body,
   Controller,
@@ -27,6 +28,9 @@ import {
 import { MandatoryAttendanceService } from "./mandatory-attendance.service";
 import { SessionManagementService } from "./session-management.service";
 import { StudentAttendanceService } from "./student-attendance.service";
+import { PresenceController, PresenceService } from "./presence";
+import { PaymentsController, PaymentsService } from "./payments";
+import { MemberFileController, MemberFileService } from "./member-file";
 import { StudentAttendanceQueryDto } from "./student-attendance.dto";
 
 @ApiTags("Attendance")
@@ -132,7 +136,7 @@ export class AttendanceController {
   }
 }
 @Module({
-  providers: [AttendanceService, MandatoryAttendanceService, SessionManagementService, StudentAttendanceService],
-  controllers: [AttendanceController],
+  providers: [AttendanceService, MandatoryAttendanceService, SessionManagementService, StudentAttendanceService, PresenceService, PaymentsService, MemberFileService],
+  controllers: [AttendanceController, PresenceController, PaymentsController, RoomsController, MemberFileController],
 })
 export class AttendanceModule {}

@@ -39,9 +39,13 @@ export class GroupsService {
   get(actor: Actor, id: string) {
     return this.db.$transaction(async (tx) => {
       await this.access.group(tx, actor, id);
+      const viewer = await this.access.actor(tx, actor);
       const group = await tx.group.findUniqueOrThrow({ where: { id }, include: groupInclude });
+      // Dans le groupe général, un élève ne reçoit pas l'annuaire : seulement l'équipe et lui-même.
+      const restricted = group.isGeneral && viewer.role === "USER";
       const members = await tx.user.findMany({
-        where: { memberships: { some: { groupId: id } } },
+        where: { memberships: { some: { groupId: id } },
+          ...(restricted ? { OR: [{ role: { in: ["ADMIN" as const, "COLLABORATOR" as const] } }, { id: actor.id }] } : {}) },
         select: { id: true, firstName: true, lastName: true, bio: true, role: true, profilePhotoId: true },
       });
       return { ...presentGroup(group), members };

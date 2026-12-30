@@ -1,8 +1,8 @@
 "use client";
-import { TABLE_PAGE_SIZE } from "@/lib/pagination";
+import { MEMBERS_PAGE_SIZE } from "@/lib/pagination";
 import { useCopy, currentLanguage } from "@/lib/i18n";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Search, SlidersHorizontal, ChevronDown, ChevronRight, RotateCcw, CalendarDays, Users, Eye, Check, X, UserPlus, History, Ban, MailCheck, MailWarning } from "lucide-react";
+import { Search, SlidersHorizontal, ChevronDown, ChevronRight, RotateCcw, MailCheck, MailWarning } from "lucide-react";
 import { useCommunity } from "@/stores/community";
 import { Avatar, Empty, StatusBadge, attempt } from "@/components/shared";
 import { Button } from "@/components/ui/button";
@@ -16,13 +16,16 @@ import type { User } from "@/types";
 import { usersService, type AdmissionDecision } from "@/services/users.service";
 import { useRemote, LoadState } from "./attendance-panel";
 import styles from "./members-panel.module.css";
+import list from "./member-list.module.css";
+import Link from "next/link";
 import { MemberBulkActions } from "./member-bulk-actions";
 import bulkStyles from "./bulk-actions.module.css";
-import { StudentSchool } from "@/components/student-school";
+
 import { StudentsExport } from "./students-export";
 import { useMembersPage } from "./use-members-page";
+import { studentSchoolsService } from "@/services/student-schools.service";
 
-function MemberStatus({ user }: { user: User }) {
+export function MemberStatus({ user }: { user: User }) {
   const { text: copy } = useCopy();
   const EmailIcon = user.emailVerified ? MailCheck : MailWarning;
   return (
@@ -38,7 +41,7 @@ function MemberStatus({ user }: { user: User }) {
   );
 }
 
-function Assignment({ user, close }: { user: User; close: () => void }) {
+export function Assignment({ user, close }: { user: User; close: () => void }) {
   const { text: copy } = useCopy();
   const store = useCommunity();
   const [search, setSearch] = useState("");
@@ -184,20 +187,18 @@ export function MembersPanel({
     ...defaultRequestFilters,
     status: initialStatus,
   });
-  const [decision, setDecision] = useState<{ user: User; status: "APPROVED" | "REJECTED" } | null>(
-    null,
-  );
-  const [groupsId, setGroupsId] = useState<string | null>(null);
   const [advanced, setAdvanced] = useState(false);
+  const [schools, setSchools] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    let active = true;
+    void studentSchoolsService.official().then((list) => { if (active && Array.isArray(list)) setSchools(list); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
   const [period, setPeriod] = useState({ start: "", end: "" });
   const [page, setPage] = useState(1);
   const members = useMembersPage(filters, page);
   const counts = members.data?.counts;
   const totalMembers = counts?.ALL ?? 0;
-  const [detailId, setDetailId] = useState<string | null>(null);
-  const [assignmentId, setAssignmentId] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [banTarget, setBanTarget] = useState<User | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
   const isAdmin = store.users.some((user) => user.id === store.session?.userId && user.role === "ADMIN");
@@ -238,36 +239,13 @@ export function MembersPanel({
   ] as const;
   const periodApplied = !!(filters.start || filters.end);
   const periodChanged = period.start !== filters.start || period.end !== filters.end;
-  const pages = Math.max(1, Math.ceil(resultCount / TABLE_PAGE_SIZE));
+  const pages = Math.max(1, Math.ceil(resultCount / MEMBERS_PAGE_SIZE));
   const currentPage = members.data?.page ?? page;
-  const pageMembers = (members.data?.items ?? []).map(user => store.users.find(cached => cached.id === user.id) ?? user);
+  const pageMembers = (members.data?.items ?? []).map(user => ({ ...(store.users.find(cached => cached.id === user.id) ?? user), phone: user.phone }));
   const selectable = (user: User) => user.role === "USER" && (user.status === "APPROVED" || user.status === "PENDING");
   const pageIds = pageMembers.filter(selectable).map((user) => user.id);
   const selected = store.users.filter((user) => selectedIds.includes(user.id) && selectable(user));
   const pageSelected = pageIds.filter((id) => selectedIds.includes(id)).length;
-  const detail = store.users.find((u) => u.id === detailId);
-  const assignment = store.users.find((u) => u.id === assignmentId);
-  const groupsFor = (id: string) =>
-    store.groups
-      .filter((g) => g.memberIds.includes(id))
-      .map((g) => g.name)
-      .join(", ") || copy("Aucun groupe");
-  const review = async (user: User, status: "APPROVED" | "REJECTED") => {
-    if (busy) return;
-    setBusy(user.id);
-    const saved = await attempt(
-      () => store.review(user.id, status),
-      status === "APPROVED"
-        ? copy("Demande acceptée · Ajout au groupe général")
-        : copy("Demande refusée"),
-    );
-    setBusy(null);
-    if (saved) {
-      members.refresh();
-      setDecision(null);
-      if (status === "APPROVED") setAssignmentId(user.id);
-    }
-  };
   return (
     <>
       <header className="page-heading requests-heading">
@@ -363,13 +341,14 @@ export function MembersPanel({
             </span>
           </label>
           <label>
-            {copy("Trier par date")}{" "}
+            {copy("Trier par")}{" "}
             <select
               value={filters.order}
               onChange={(e) => update({ order: e.target.value as RequestFilters["order"] })}
             >
               <option value="recent"> {copy("Les plus récentes")} </option>
               <option value="oldest"> {copy("Les plus anciennes")} </option>
+              <option value="school"> {copy("Lycée (A → Z)")} </option>
             </select>
           </label>
           <label>
@@ -380,6 +359,15 @@ export function MembersPanel({
                 <option key={group.id} value={group.id}>
                   {group.name}
                 </option>
+              ))}
+            </select>
+          </label>
+          <label className={list.school}>
+            {copy("Lycée")}{" "}
+            <select value={filters.schoolId} onChange={(e) => update({ schoolId: e.target.value })}>
+              <option value=""> {copy("Tous les lycées")} </option>
+              {schools.map((school) => (
+                <option key={school.id} value={school.id}>{school.name}</option>
               ))}
             </select>
           </label>
@@ -489,132 +477,36 @@ export function MembersPanel({
               aria-label={copy("Sélectionner les membres de cette page")} checked={pageIds.length > 0 && pageSelected === pageIds.length}
               aria-checked={pageSelected > 0 && pageSelected < pageIds.length ? "mixed" : pageIds.length > 0 && pageSelected === pageIds.length}
               ref={(input) => { if (input) input.indeterminate = pageSelected > 0 && pageSelected < pageIds.length; }}
-              disabled={bulkBusy || !!busy || !pageIds.length} onChange={(event) => setSelectedIds((previous) => event.target.checked ? [...new Set([...previous, ...pageIds])] : previous.filter((id) => !pageIds.includes(id)))} />{copy("Sélectionner les membres de cette page")}</label>
+              disabled={bulkBusy || !pageIds.length} onChange={(event) => setSelectedIds((previous) => event.target.checked ? [...new Set([...previous, ...pageIds])] : previous.filter((id) => !pageIds.includes(id)))} />{copy("Sélectionner les membres de cette page")}</label>
             <MemberBulkActions selected={selected} clear={() => setSelectedIds([])} onBusy={setBulkBusy}
               onDone={(ids) => { setSelectedIds((previous) => previous.filter((id) => !ids.includes(id))); members.refresh(); }} />
           </>}
-          <div
-            className={`table-wrap request-table ${styles.table} ${isAdmin ? styles.selectionTable : ""}`}
-            role="region"
-            aria-label={copy("Liste des membres")}
-            tabIndex={0}
-            inert={bulkBusy}
-          >
-            <table>
-              <caption className="sr-only">
-                {copy("Membres correspondant aux filtres sélectionnés")}{" "}
-              </caption>
-              <thead>
-                <tr>
-                  {isAdmin && <th scope="col" className={bulkStyles.selectionCell}><span className="sr-only">{copy("Sélection")}</span></th>}
-                  <th scope="col"> {copy("Membre")} </th>
-                  <th scope="col"> {copy("Inscription")} </th>
-                  <th scope="col"> {copy("Statut")} </th>
-                  <th scope="col"> {copy("Groupe")} </th>
-                  <th scope="col"> {copy("Actions")} </th>
-                </tr>
-              </thead>
-              <tbody>
-                {members.loading && !totalMembers && (
-                  <tr>
-                    <td colSpan={isAdmin ? 6 : 5}>
-                      <div className="request-loading" role="status">
-                        <span className="skeleton" />
-                        {copy("Chargement des membres…")}{" "}
-                      </div>
-                    </td>
-                  </tr>
-                )}
-                {pageMembers.map((u) => (
-                  <tr key={u.id} className={styles.memberRow}>
-                    {isAdmin && <td data-label={copy("Sélection")} className={`${bulkStyles.selectionCell} ${styles.memberSelection}`}><input className={bulkStyles.selection} type="checkbox"
-                      aria-label={copy("Sélectionner {name}", { name: `${u.firstName} ${u.lastName}` })} disabled={bulkBusy || !!busy || !selectable(u)}
-                      checked={selected.some((user) => user.id === u.id)} onChange={(event) => setSelectedIds((previous) => event.target.checked ? [...previous, u.id] : previous.filter((id) => id !== u.id))} /></td>}
-                    <td data-label={copy("Membre")} className={styles.identity}>
-                      <div className={styles.member}>
-                        <Avatar user={u} />
-                        <div className={styles.memberText}>
-                          <strong>
-                            {u.firstName} {u.lastName}
-                          </strong>
-                          <span className="table-email" title={u.email}>{u.email}</span>
-                          <StudentSchool user={u} editable={isAdmin} />
-                        </div>
-                      </div>
-                    </td>
-                    <td data-label={copy("Inscription")} className={styles.date}>
-                      <span className={styles.infoLabel} aria-hidden="true"><CalendarDays size={14} />{copy("Inscription")}</span>
-                      <time dateTime={u.joinedAt}>{new Date(u.joinedAt).toLocaleDateString(
-                        currentLanguage() === "en" ? "en-GB" : "fr-FR",
-                      )}</time>
-                    </td>
-                    <td data-label={copy("Statut")} className={styles.status}>
-                      <MemberStatus user={u} />
-                    </td>
-                    <td data-label={copy("Groupes")} className={styles.groups}>
-                      <span className={styles.infoLabel} aria-hidden="true"><Users size={14} />{copy("Groupes")}</span>
-                      {groupsFor(u.id)}
-                    </td>
-                    <td data-label={copy("Actions")} className={styles.actionsCell}>
-                      <div className={`${styles.actions} ${u.status === "APPROVED" ? styles.approvedActions : ""}`}>
-                        <Button size="sm" variant="secondary" onClick={() => setDetailId(u.id)}>
-                          <Eye size={14} aria-hidden="true" />
-                          {copy("Consulter")}{" "}
-                        </Button>
-                        {u.status === "PENDING" && (
-                          <>
-                            <Button
-                              size="sm"
-                              disabled={!!busy}
-                              onClick={() => setDecision({ user: u, status: "APPROVED" })}
-                            >
-                              <Check size={14} aria-hidden="true" />
-                              {copy("Accepter")}{" "}
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="destructive"
-                              disabled={!!busy}
-                              onClick={() => setDecision({ user: u, status: "REJECTED" })}
-                            >
-                              <X size={14} aria-hidden="true" />
-                              {copy("Refuser")}{" "}
-                            </Button>
-                          </>
-                        )}
-                        {u.status === "APPROVED" && (
-                          <>
-                            <Button size="sm" variant="secondary" onClick={() => setGroupsId(u.id)}>
-                              <Users size={14} aria-hidden="true" />
-                              {copy("Voir les groupes")}{" "}
-                            </Button>
-                            <Button
-                              size="sm"
-                              onClick={() => setAssignmentId(u.id)}
-                            >
-                              <UserPlus size={14} aria-hidden="true" />
-                              {copy("Affecter à un groupe")}{" "}
-                            </Button>
-                            {isAdmin && u.role !== "ADMIN" && (
-                              <Button size="sm" variant="destructive" disabled={!!busy} onClick={() => setBanTarget(u)}>
-                                <Ban size={14} aria-hidden="true" />{copy("Bannir")}
-                              </Button>
-                            )}
-                          </>
-                        )}
-                        {u.status === "REJECTED" && (
-                          <Button size="sm" variant="secondary" onClick={() => setDetailId(u.id)}>
-                            <History size={14} aria-hidden="true" />
-                            {copy("Afficher l’historique")}{" "}
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {members.loading && !totalMembers && (
+            <div className="request-loading" role="status">
+              <span className="skeleton" />
+              {copy("Chargement des membres…")}
+            </div>
+          )}
+          <ul className={list.list} aria-label={copy("Liste des membres")} inert={bulkBusy}>
+            {pageMembers.map((u) => (
+              <li key={u.id} className={list.row}>
+                {isAdmin && <input className={bulkStyles.selection} type="checkbox"
+                  aria-label={copy("Sélectionner {name}", { name: `${u.firstName} ${u.lastName}` })} disabled={bulkBusy || !selectable(u)}
+                  checked={selected.some((user) => user.id === u.id)} onChange={(event) => setSelectedIds((previous) => event.target.checked ? [...previous, u.id] : previous.filter((id) => id !== u.id))} />}
+                <Avatar user={u} />
+                <div className={list.text}>
+                  <strong>{u.firstName} {u.lastName}</strong>
+                  <span>{u.establishment?.name ?? u.establishmentSuggestion?.name ?? copy("Lycée non renseigné")}</span>
+                  <span>{u.phone || copy("Téléphone non renseigné")}</span>
+                  {u.status !== "APPROVED" && <StatusBadge status={u.status} />}
+                </div>
+                <Link className="btn btn-secondary btn-small" href={`/admin/users/${u.id}`}
+                  aria-label={copy("Détails de {name}", { name: `${u.firstName} ${u.lastName}` })}>
+                  {copy("Détails")}<ChevronRight size={14} aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
           {!resultCount && !members.loading && !members.error && (
             <Empty
               title={
@@ -665,103 +557,12 @@ export function MembersPanel({
             </nav>
           )}
         </div>
-        {banTarget && (
-          <Modal open onClose={() => { if (!busy) setBanTarget(null); }} title={copy("Bannir et supprimer ce compte ?")}>
-            <p className={styles.banIdentity}><strong>{banTarget.firstName} {banTarget.lastName}</strong><br />{banTarget.email}</p>
-            <p>{copy("Le compte et ses données associées seront définitivement supprimés. Le membre sera retiré de tous les groupes et ses sessions seront déconnectées. Cette action est irréversible.")}</p>
-            <div className="row wrap">
-              <Button variant="secondary" disabled={!!busy} onClick={() => setBanTarget(null)}>{copy("Annuler")}</Button>
-              <Button variant="destructive" disabled={!!busy} onClick={async () => {
-                if (busy) return;
-                setBusy(banTarget.id);
-                const saved = await attempt(() => store.ban(banTarget.id), copy("Compte supprimé et membre retiré de tous les groupes."));
-                setBusy(null);
-                if (saved) { setBanTarget(null); members.refresh(); }
-              }}>
-                <Ban size={16} aria-hidden="true" />{busy ? copy("Suppression…") : copy("Bannir et supprimer")}
-              </Button>
-            </div>
-          </Modal>
-        )}
-        {detail && (
-          <Modal open onClose={() => setDetailId(null)} title={copy("Détails du membre")}>
-            <Avatar user={detail} size="large-avatar" />
-            <StudentSchool user={detail} editable={isAdmin} />
-            <dl className="form-stack">
-              <div>
-                <dt> {copy("Nom complet")} </dt>
-                <dd>
-                  {detail.firstName} {detail.lastName}
-                </dd>
-              </div>
-              <div>
-                <dt> {copy("Email")} </dt>
-                <dd>{detail.email}</dd>
-              </div>
-              <div><dt>{copy("Téléphone")}</dt><dd>{detail.phone || copy("Non renseigné")}</dd></div>
-              <div>
-                <dt> {copy("Date de demande")} </dt>
-                <dd>
-                  {new Date(detail.joinedAt).toLocaleString(
-                    currentLanguage() === "en" ? "en-GB" : "fr-FR",
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt> {copy("Statut")} </dt>
-                <dd>
-                  <MemberStatus user={detail} />
-                </dd>
-              </div>
-              <div>
-                <dt> {copy("Groupes")} </dt>
-                <dd>{groupsFor(detail.id)}</dd>
-              </div>
-              <div>
-                <dt> {copy("Présentation")} </dt>
-                <dd>{detail.bio || copy("Non renseignée")}</dd>
-              </div>
-            </dl>
-            <DecisionHistory key={detail.id} userId={detail.id} />
-          </Modal>
-        )}
-        {decision && (
-          <Modal
-            open
-            onClose={() => {
-              if (!busy) setDecision(null);
-            }}
-            title={
-              decision.status === "APPROVED"
-                ? copy("Accepter cette demande ?")
-                : copy("Refuser cette demande ?")
-            }
-          >
-            <p>
-              {decision.user.firstName} {decision.user.lastName} · {decision.user.email}
-            </p>
-            <p> {copy("Cette décision est définitive dans le parcours actuel.")} </p>
-            <div className="row wrap">
-              <Button variant="secondary" disabled={!!busy} onClick={() => setDecision(null)}>
-                {" "}
-                {copy("Annuler")}{" "}
-              </Button>
-              <Button disabled={!!busy} onClick={() => void review(decision.user, decision.status)}>
-                {busy ? copy("Enregistrement…") : copy("Confirmer la décision")}
-              </Button>
-            </div>
-          </Modal>
-        )}
-        {groupsId && <MemberGroups userId={groupsId} close={() => setGroupsId(null)} />}
-        {assignment && (
-          <Assignment key={assignment.id} user={assignment} close={() => setAssignmentId(null)} />
-        )}
       </section>
     </>
   );
 }
 
-function DecisionHistory({ userId }: { userId: string }) {
+export function DecisionHistory({ userId }: { userId: string }) {
   const { text: copy } = useCopy();
   const load = useCallback(() => usersService.decisions(userId), [userId]);
   const remote = useRemote<AdmissionDecision[]>(load);
@@ -788,7 +589,7 @@ function DecisionHistory({ userId }: { userId: string }) {
   );
 }
 
-function MemberGroups({ userId, close }: { userId: string; close: () => void }) {
+export function MemberGroups({ userId, close }: { userId: string; close: () => void }) {
   const { text: copy } = useCopy();
   const store = useCommunity();
   const user = store.users.find((member) => member.id === userId);

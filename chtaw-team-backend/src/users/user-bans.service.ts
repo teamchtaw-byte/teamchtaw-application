@@ -64,6 +64,7 @@ export class UserBansService {
         await tx.sessionParticipant.deleteMany({ where: { userId } });
         await tx.attendanceEdit.deleteMany({ where: { selection: { vote: { userId } } } });
         await tx.pollVote.deleteMany({ where: { userId } });
+        await tx.payment.deleteMany({ where: { userId } });
         await tx.admissionDecision.deleteMany({ where: { userId } });
         await tx.$executeRaw`UPDATE "NotificationEvent" SET "recipientIds" = array_remove("recipientIds", ${userId}::uuid)
           WHERE ${userId}::uuid = ANY("recipientIds")`;
@@ -111,6 +112,7 @@ export class UserBansService {
         where: { OR: [{ actorId: userId }, { selection: { vote: { OR: [{ userId }, { poll: ownPoll }] } } }] },
       });
       await tx.pollVote.deleteMany({ where: { OR: [{ userId }, { poll: ownPoll }] } });
+      await tx.payment.deleteMany({ where: { userId } });
       await tx.notification.deleteMany({ where: {
         OR: [{ userId }, { entityId: { in: [...messages, ...polls].map((item) => item.id) } }],
       } });

@@ -4,6 +4,7 @@ import { useCommunity } from "@/stores/community";
 import { useNotifications } from "@/stores/notifications";
 import { clearDeviceBinding, deviceBinding } from "@/services/notifications.service";
 import { usePreferences } from "@/stores/preferences";
+import { alertOnArrival } from "./notification-alert";
 export function NotificationsProvider() {
   const user = useCommunity((state) =>
     state.users.find((member) => member.id === state.session?.userId),
@@ -36,6 +37,7 @@ export function NotificationsProvider() {
       clearTimeout(pollUpdate);
       pollUpdate = setTimeout(sync, 80);
     });
+    const stopAlerts = alertOnArrival();
     sync();
     const timer = setInterval(sync, 15000);
     window.addEventListener("focus", sync);
@@ -45,6 +47,7 @@ export function NotificationsProvider() {
     };
     navigator.serviceWorker?.addEventListener("message", message);
     return () => {
+      stopAlerts();
       clearInterval(timer);
       clearTimeout(pollUpdate);
       unsubscribe();

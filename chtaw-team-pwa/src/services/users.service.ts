@@ -13,6 +13,7 @@ export function membersQuery(filters: RequestFilters, page: number) {
   if (filters.search.trim()) query.set("search", filters.search.trim());
   if (filters.status !== "ALL") query.set("status", filters.status);
   if (filters.groupId) query.set("groupId", filters.groupId);
+  if (filters.schoolId) query.set("schoolId", filters.schoolId);
   if (filters.start) query.set("from", new Date(`${filters.start}T00:00:00`).toISOString());
   if (filters.end) {
     const before = new Date(`${filters.end}T00:00:00`);

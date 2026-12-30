@@ -13,6 +13,7 @@ export interface SessionInput {
   singleChoice: boolean;
   endsAt?: string;
   capacities?: number[];
+  rooms?: string[];
   options: string[];
   startsAt: string[];
   mandatoryAttendance?: boolean;

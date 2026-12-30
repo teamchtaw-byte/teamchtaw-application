@@ -131,7 +131,7 @@ describe("Validation des sondages", () => {
   it("calcule une fin de 90 minutes sans date limite", () => {
     const dto = { ...input, mandatoryAttendance: true };
     validatePoll(dto);
-    expect(dto.singleChoice).toBe(true);
+    expect(dto.singleChoice).toBe(false);
     expect(dto.endsAt).toBeUndefined();
     expect(dto.slotEndsAt).toEqual(["2099-01-02T11:30:00.000Z"]);
   });

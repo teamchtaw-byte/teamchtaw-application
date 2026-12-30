@@ -32,17 +32,17 @@
   background: var(--surface-alt);
 }
 
-.table th:first-child { width: 22%; }
+.table th:first-child { width: 26%; }
 .table th:nth-child(2) { width: 10%; }
 .table th:nth-child(3) { width: 12%; }
 .table th:nth-child(4) { width: 14%; }
-.table th:last-child { width: 42%; }
+.table th:last-child { width: 38%; }
 .table.selectionTable th:first-child { width: 4%; }
-.table.selectionTable th:nth-child(2) { width: 21%; }
+.table.selectionTable th:nth-child(2) { width: 27%; }
 .table.selectionTable th:nth-child(3) { width: 10%; }
 .table.selectionTable th:nth-child(4) { width: 12%; }
 .table.selectionTable th:nth-child(5) { width: 13%; }
-.table.selectionTable th:last-child { width: 40%; }
+.table.selectionTable th:last-child { width: 34%; }
 
 .table .memberRow:hover {
   background: color-mix(in srgb, var(--surface-alt) 55%, var(--surface));
@@ -50,7 +50,7 @@
 
 .member {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
   min-width: 0;
 }
@@ -58,7 +58,12 @@
 .memberText { min-width: 0; }
 .memberText strong { font-size: 13px; line-height: 1.4; }
 .memberText :global(.table-email) { font-size: 12px; line-height: 1.4; margin-top: 2px; }
-.member :global(.avatar) { flex-shrink: 0; width: 36px; height: 36px; font-size: 12px; }
+.member :global(.avatar) { flex-shrink: 0; width: 36px; height: 36px; font-size: 12px; border-radius: 50%; }
+/* Lycée en petit, avec un lien discret pour le modifier */
+.memberText :global(.student-school) { gap: 0; margin: 4px 0 0; }
+.memberText :global(.student-school) p { margin: 0; font-size: 12px; line-height: 1.5; }
+.memberText :global(.student-school) strong { font-size: 12px; font-weight: 500; color: var(--muted); }
+.memberText :global(.student-school) > :global(.btn) { min-height: 28px; padding: 2px 0; gap: 5px; background: none; font-size: 12px; justify-content: flex-start; }
 .table .date { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
 .table .groups { line-height: 1.5; color: var(--muted); }
 .table .actionsCell { min-width: 0; }
@@ -131,13 +136,7 @@
 .status :global(.approved) { background: #eee1ff; color: #64348e; }
 .status :global(.rejected) { background: #fae5e9; color: #893343; }
 
-@container (min-width: 961px) {
-  .memberText :global(.table-email) {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
+.memberText :global(.table-email) { overflow-wrap: anywhere; }
 
 /* Switch based on the panel's available width, including beside the sidebar. */
 @container (max-width: 960px) {

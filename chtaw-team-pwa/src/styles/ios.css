@@ -1,0 +1,203 @@
+/* Style iOS pour toute l'application.
+   Chargé après globals.css : retirer l'import dans app/layout.tsx suffit à l'annuler. */
+
+/* ---- Base : police système, couleurs, titres ---- */
+:root {
+  --ios-tint: color-mix(in srgb, var(--primary) 12%, transparent);
+  --ios-fill: color-mix(in srgb, var(--muted) 14%, transparent);
+  --ios-card: 18px;
+}
+html, body { font-family: var(--font-sans); }
+h1, h2, h3 { letter-spacing: -0.02em; font-weight: 700; }
+.page-heading { margin-bottom: 22px; }
+.page-heading .eyebrow { display: none; }
+.page-heading h1, .requests-heading h1 { font-size: clamp(30px, 3.2vw, 36px); font-weight: 800; }
+.page-heading p { font-size: 15px; color: var(--muted); }
+
+/* ---- Boutons ---- */
+.btn { min-height: 44px; border-radius: 12px; font-size: 15px; font-weight: 600; transition: background-color .15s, opacity .15s, transform .12s; }
+.btn:hover:not(:disabled) { transform: none; }
+.btn:active:not(:disabled) { transform: scale(.97); opacity: .8; }
+.btn-primary:not(:disabled):hover { filter: brightness(1.06); }
+.btn-secondary { border-color: transparent; background: var(--ios-tint); color: var(--primary); }
+.btn-secondary:hover { background: color-mix(in srgb, var(--primary) 20%, transparent); }
+.btn-danger { background: color-mix(in srgb, #ff3b30 14%, transparent); color: var(--danger); }
+.btn-small { min-height: 36px; border-radius: 999px; font-size: 13px; padding: 7px 14px; }
+.btn-icon { width: 44px; height: 44px; }
+.icon-button { width: 40px; height: 40px; border-radius: 50%; }
+.icon-button:active { background: var(--ios-fill); }
+
+/* ---- Champs ---- */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]), select, textarea { border-radius: 12px; }
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]), select { min-height: 44px; }
+label { font-weight: 500; }
+select:not([multiple]) {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 36px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='18' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 7l4-4 4 4M2 11l4 4 4-4'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 12px center !important;
+  background-size: 12px 18px !important;
+}
+.search-box { border-radius: 12px; background: var(--ios-fill); }
+.search-box input, .search-box input:focus { border: 0; background: transparent; box-shadow: none; font-size: 15px; }
+.search-box:focus-within { box-shadow: 0 0 0 3px #a78bfa40; }
+
+/* ---- Cases à cocher rondes ---- */
+input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid color-mix(in srgb, var(--muted) 55%, transparent);
+  border-radius: 50%;
+  background: var(--surface) center / 14px no-repeat;
+  cursor: pointer;
+}
+input[type="checkbox"]:checked, input[type="checkbox"]:indeterminate { border-color: #7c3aed; background-color: #7c3aed; }
+input[type="checkbox"]:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
+input[type="checkbox"]:indeterminate { background-image: linear-gradient(white, white); background-size: 10px 2.5px; }
+input[type="checkbox"]:disabled { opacity: .45; cursor: default; }
+input[type="checkbox"]:focus-visible { outline: 3px solid #a78bfa; outline-offset: 2px; }
+
+/* ---- Interrupteurs des réglages ---- */
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; font-size: 16px; }
+.setting-row input[type="checkbox"] {
+  flex: 0 0 51px;
+  width: 51px;
+  height: 31px;
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  background: radial-gradient(circle closest-side, #fff 96%, transparent) 2px 50% / 27px 27px no-repeat, color-mix(in srgb, var(--muted) 30%, transparent);
+  transition: background-position .2s, background-color .2s;
+}
+.setting-row input[type="checkbox"]:checked { background: radial-gradient(circle closest-side, #fff 96%, transparent) 22px 50% / 27px 27px no-repeat, #34c759; }
+
+/* ---- Cartes et listes ---- */
+.panel, .stat-card, .group-card, .requests-total { border-color: transparent; border-radius: var(--ios-card); }
+:root[data-theme="dark"] :is(.panel, .stat-card, .group-card, .requests-total) { border-color: var(--line); }
+.stat-card { gap: 10px; padding: 16px 18px; }
+.stat-card .row { font-size: 13px; }
+.stat-card > strong { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; }
+.stat-card > .tiny { font-size: 12px; }
+.badge { border-radius: 999px; padding: 5px 10px; font-size: 12px; }
+
+/* ---- Onglets en contrôle segmenté ---- */
+.request-status-tabs { gap: 2px; padding: 3px; border: 0; border-radius: 12px; background: var(--ios-fill); scrollbar-width: none; }
+.request-status-tabs > button, .request-status-tabs > button:hover { min-height: 36px; padding: 6px 14px; border: 0; border-radius: 10px; background: transparent; }
+.request-status-tabs > button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 2px 6px #0000001f; }
+:root[data-theme="dark"] .request-status-tabs > button[aria-selected="true"] { background: #4a3566; }
+.request-status-tabs > button > span { border-radius: 999px; background: var(--ios-fill); }
+
+/* ---- En-tête et menus ---- */
+.workspace-topbar { border-bottom: 0.5px solid var(--line); background: var(--surface); }
+.workspace-topbar .user-menu summary > .avatar, .user-card .avatar, .avatar { border-radius: 50%; }
+.user-menu nav { border-radius: 14px; }
+
+/* ---- Barre latérale (tablette et ordinateur) ---- */
+.rail nav .nav-item { font-size: 14px; border-radius: 10px; }
+.rail nav .nav-item.active { background: var(--ios-tint); color: var(--primary); }
+.rail nav .nav-item.active svg { color: var(--primary); }
+
+/* ---- Fenêtres ---- */
+.modal-overlay { background: #00000059; backdrop-filter: blur(3px); }
+.modal-content { border-radius: 22px; }
+@media (prefers-reduced-motion: no-preference) {
+  .modal-overlay { animation: ios-fade .2s ease-out; }
+}
+@keyframes ios-fade { from { opacity: 0; } }
+
+@media (max-width: 640px) {
+  /* Feuille qui monte du bas ; :where() garde une priorité faible pour les fenêtres spéciales */
+  .modal-content:where(:not([data-keyboard-open="true"])) {
+    inset: auto 0 0;
+    margin-inline: auto;
+    transform: none;
+    width: 100%;
+    max-height: 92dvh;
+    border: 0;
+    border-radius: 22px 22px 0 0;
+    padding: 22px 18px calc(22px + env(safe-area-inset-bottom, 0px));
+  }
+  .modal-content:where(:not([data-keyboard-open="true"]))::before {
+    content: "";
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    width: 36px;
+    height: 5px;
+    margin-left: -18px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--muted) 40%, transparent);
+  }
+  .page-heading { margin-bottom: 18px; }
+}
+@media (max-width: 640px) and (prefers-reduced-motion: no-preference) {
+  .modal-content:where(:not([data-keyboard-open="true"])) { animation: ios-sheet .28s cubic-bezier(.32, .72, 0, 1); }
+}
+@keyframes ios-sheet { from { translate: 0 100%; } }
+
+/* ---- Barre d'onglets admin et collaborateur (téléphone) : symbole + nom, jamais coupé ---- */
+@media (max-width: 640px) {
+  .workspace.admin-workspace nav.mobile-navigation.admin-mobile-nav { display: grid; grid-template-columns: repeat(var(--nav-count, 5), minmax(0, 1fr)); align-items: center; gap: 0; height: 62px; padding: 4px; }
+  .workspace.admin-workspace nav.admin-mobile-nav .nav-item,
+  .workspace.admin-workspace nav.admin-mobile-nav .nav-item.active,
+  :root[data-theme="dark"] .workspace.admin-workspace nav.admin-mobile-nav .nav-item.active { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 100%; min-width: 0; height: 52px; min-height: 52px; padding: 0; border-radius: 18px; background: transparent; color: var(--muted); }
+  .workspace.admin-workspace nav.admin-mobile-nav .nav-item.active,
+  :root[data-theme="dark"] .workspace.admin-workspace nav.admin-mobile-nav .nav-item.active { color: var(--primary); }
+  .workspace.admin-workspace nav.admin-mobile-nav .nav-item svg { width: 22px; height: 22px; flex: 0 0 22px; color: currentColor; }
+  .workspace.admin-workspace nav.admin-mobile-nav .nav-item > span { position: static; width: 100%; height: auto; clip-path: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 500; line-height: 1.2; text-align: center; }
+  .workspace.admin-workspace:has(.chat-layout.has-conversation) nav.mobile-navigation.admin-mobile-nav { display: none; }
+}
+
+/* Mode sombre : onglet actif seulement coloré, comme en clair */
+@media (max-width: 640px) {
+  :root[data-theme="dark"] .workspace.student-workspace .rail nav.mobile-navigation .nav-item.active { background: transparent; color: var(--primary); }
+}
+:root[data-theme="dark"] .btn.btn-danger { background: color-mix(in srgb, #ff453a 22%, transparent); color: var(--danger); }
+
+/* ---- Discussion en mode sombre (les couleurs claires étaient fixes) ---- */
+:root[data-theme="dark"] .workspace .has-conversation :is(.conversation, .messages, .chat-header) { background: #000; color: #f5f5f7; }
+:root[data-theme="dark"] .has-conversation .chat-heading h2 { color: #f5f5f7; }
+:root[data-theme="dark"] .has-conversation .message-row:not(.mine) .bubble:not(.poll-bubble) { background: #262628; color: #f5f5f7; }
+:root[data-theme="dark"] .has-conversation .poll-bubble .poll-card { background: #1c1c1e; border-color: #3a3a3c; color: #f5f5f7; }
+:root[data-theme="dark"] .has-conversation .poll-bubble .poll-card :is(h3, p, b, strong, span, .tiny) { color: #f5f5f7; }
+:root[data-theme="dark"] .has-conversation .poll-bubble .poll-card .poll-option { background: #2c2c2e; border-color: #48484a; }
+
+/* ---- Profil et réglages : titre seul, comme dans Réglages ---- */
+.account-page .eyebrow:has(+ h1, + div > h1), .account-page .title-dot { display: none; }
+
+/* ---- Page Membres sur téléphone : la liste arrive vite ---- */
+@media (max-width: 640px) {
+  .requests-heading { gap: 10px; margin-bottom: 12px; }
+  .requests-heading p, .members-stats + p { display: none; }
+  .requests-heading .btn { min-height: 36px; border-radius: 999px; font-size: 13px; padding: 6px 14px; background: var(--ios-tint); color: var(--primary); }
+  /* Les quatre chiffres tiennent dans une seule bande */
+  .stats-grid.members-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-bottom: 12px; padding: 10px 2px; border-radius: 16px; background: var(--surface); }
+  .members-stats .stat-card { display: flex; flex-direction: column-reverse; align-items: center; justify-content: flex-end; gap: 2px; padding: 0 3px; border: 0; border-radius: 0; background: transparent; box-shadow: none; text-align: center; }
+  .members-stats .stat-card + .stat-card { border-left: .5px solid var(--line); }
+  .members-stats .stat-card > span { font-size: 11px; line-height: 1.25; color: var(--muted); }
+  .members-stats .stat-card > strong { font-size: 20px; line-height: 1.2; }
+}
+@media (max-width: 640px) {
+  .requests-heading .form-stack { margin-top: 0; gap: 6px; }
+  /* Recherche sur toute la largeur, les deux filtres côte à côte */
+  .requests-panel .request-primary-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .requests-panel .request-primary-filters .request-search { grid-column: 1 / -1; }
+}
+
+@media (min-width: 1000px) {
+  .requests-panel .request-primary-filters:has(> label:nth-child(4)) { grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); }
+}
+
+/* iPhone : la barre du bas passe devant le contenu, sinon Safari coupe le bouton Scanner en haut */
+@media (max-width: 640px) {
+  .workspace.student-workspace .rail { position: relative; z-index: 30; transform: translateZ(0); }
+  .workspace.student-workspace > .workspace-main { position: relative; z-index: 1; }
+}

@@ -108,7 +108,7 @@ let syncFlight: Promise<void> | null = null;
 let syncAgain = false;
 let revision = 0;
 let restoreFlight: Promise<void> | null = null;
-export const isAnalyticsRoute = () => typeof window !== "undefined" && window.location.pathname.replace(/\/$/, "") === "/admin";
+export const isAnalyticsRoute = () => typeof window !== "undefined" && window.location.pathname.replace(/\/$/, "") === "/admin/analytics";
 export const isMembersRoute = () => typeof window !== "undefined" && /^\/admin\/(users|approvals)\/?$/.test(window.location.pathname);
 let channel: BroadcastChannel | null = null;
 // Un seul canal par onglet, pour émettre et écouter : un BroadcastChannel ne reçoit pas ses propres messages.

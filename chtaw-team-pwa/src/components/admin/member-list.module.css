@@ -1,0 +1,10 @@
+.list { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; }
+.row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); min-width: 0; }
+.row > input { flex-shrink: 0; }
+.text { flex: 1; min-width: 0; display: grid; line-height: 1.4; overflow-wrap: anywhere; }
+.text strong { font-size: 16px; }
+.text > :global(.badge) { justify-self: start; margin-top: 4px; }
+.text > span { font-size: 13px; color: var(--muted); }
+.row > a { flex-shrink: 0; }
+.row > :global(.avatar) { flex-shrink: 0; width: 48px; height: 48px; border-radius: 50%; }
+@media (max-width: 640px) { .school { grid-column: 1 / -1; } }

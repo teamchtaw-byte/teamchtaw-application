@@ -26,7 +26,7 @@ describe("Members pagination over HTTP", () => {
       if (role === "ADMIN") token = response.body.accessToken as string;
       else userToken = response.body.accessToken as string;
     }
-    await db.user.createMany({ data: Array.from({ length: 13 }, (_, index) => ({
+    await db.user.createMany({ data: Array.from({ length: 45 }, (_, index) => ({
       email: `${index}-${marker}@test.invalid`, firstName: "Batch", lastName: marker, passwordHash,
       status: index < 7 ? "PENDING" as const : "APPROVED" as const,
       joinedAt: new Date("2026-11-01T12:00:00Z"),
@@ -34,18 +34,18 @@ describe("Members pagination over HTTP", () => {
     await db.user.create({ data: { email: `collaborator-${marker}@test.invalid`, firstName: "Pagination", lastName: "Collaborator", passwordHash, role: "COLLABORATOR", status: "APPROVED", activatedAt: new Date() } });
   });
   afterAll(async () => { await app?.close(); });
-  it("returns disjoint batches of six with stable ordering, totals and server search", async () => {
+  it("returns disjoint batches of twenty with stable ordering, totals and server search", async () => {
     const getPage = (page: number) => api().get("/api/v1/users/members").set(auth()).query({ page, search: `Batch ${marker}` }).expect(200);
     const first = await getPage(1), second = await getPage(2), third = await getPage(3);
-    expect(first.body.items).toHaveLength(6);
-    expect(second.body.items).toHaveLength(6);
-    expect(third.body.items).toHaveLength(1);
-    expect(first.body.total).toBe(13);
-    expect(first.body.pageSize).toBe(6);
+    expect(first.body.items).toHaveLength(20);
+    expect(second.body.items).toHaveLength(20);
+    expect(third.body.items).toHaveLength(5);
+    expect(first.body.total).toBe(45);
+    expect(first.body.pageSize).toBe(20);
     const ids = [...first.body.items, ...second.body.items, ...third.body.items].map((user: { id: string }) => user.id);
-    expect(new Set(ids).size).toBe(13);
+    expect(new Set(ids).size).toBe(45);
     const again = await getPage(1);
-    expect(again.body.items.map((user: { id: string }) => user.id)).toEqual(ids.slice(0, 6));
+    expect(again.body.items.map((user: { id: string }) => user.id)).toEqual(ids.slice(0, 20));
     const pending = await api().get("/api/v1/users/members").set(auth()).query({ status: "PENDING", search: `Batch ${marker}` }).expect(200);
     expect(pending.body.total).toBe(7);
     expect(pending.body.items.every((user: { status: string }) => user.status === "PENDING")).toBe(true);

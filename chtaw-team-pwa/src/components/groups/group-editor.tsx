@@ -1,5 +1,6 @@
 "use client";
 import { useCopy, currentLanguage } from "@/lib/i18n";
+import { randomUUID } from "@/lib/uuid";
 import { useId, useState } from "react";
 import { Search, RotateCcw } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -73,7 +74,7 @@ export function GroupEditor({
             try {
               let saved = await store.saveGroup({
                 ...v,
-                id: savedId ?? crypto.randomUUID(),
+                id: savedId ?? randomUUID(),
                 color: group?.color ?? "#d7c5f7",
                 isGeneral: group?.isGeneral ?? false,
                 memberIds: group?.memberIds ?? [],

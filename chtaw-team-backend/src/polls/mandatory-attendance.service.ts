@@ -66,10 +66,10 @@ export class MandatoryAttendanceService implements OnModuleInit, OnModuleDestroy
     await this.flight?.catch(() => undefined);
   }
 
-  private async locked(tx: Prisma.TransactionClient, actor: Actor, id: string) {
+  private async locked(tx: Prisma.TransactionClient, actor: Actor, id: string, byScan = false) {
     const located = await tx.poll.findUnique({ where: { id }, select: { groupId: true } });
     if (!located) throw new NotFoundException("Séance introuvable.");
-    await this.access.session(tx, actor, id);
+    if (!byScan) await this.access.session(tx, actor, id);
     await tx.$queryRaw`SELECT id FROM "Poll" WHERE id=${id}::uuid FOR UPDATE`;
     const poll = await tx.poll.findUniqueOrThrow({
       where: { id },
@@ -233,10 +233,10 @@ export class MandatoryAttendanceService implements OnModuleInit, OnModuleDestroy
       }
     }
   }
-  async save(actor: Actor, id: string, dto: SaveAttendanceDto) {
+  async save(actor: Actor, id: string, dto: SaveAttendanceDto, byScan = false) {
     await this.db.$transaction(
       async (tx) => {
-        const poll = await this.locked(tx, actor, id);
+        const poll = await this.locked(tx, actor, id, byScan);
         if (poll.status === "CANCELLED") throw new ConflictException("Séance annulée.");
         if (
           new Set(dto.entries.map((e) => `${e.userId}:${e.optionId}`)).size !== dto.entries.length
@@ -256,7 +256,7 @@ export class MandatoryAttendanceService implements OnModuleInit, OnModuleDestroy
           const entries = dto.entries.filter((e) => e.userId === userId);
           const selected = await tx.pollVoteOption.findMany({ where: { pollId: id, vote: { userId } }, select: { optionId: true } });
           const now = new Date();
-          const selectedPoll = { ...poll, options: poll.options.filter(option => isConfirmedSlot(option, now) && selected.some(selection => selection.optionId === option.id)) };
+          const selectedPoll = { ...poll, options: poll.options.filter(option => (isConfirmedSlot(option, now) || (byScan && entries.some(e => e.optionId === option.id))) && selected.some(selection => selection.optionId === option.id)) };
           if (entries.some((e) => e.participantVersion !== person.version))
             throw new ConflictException(
               "Pointage modifié par un autre administrateur. Actualisez la liste.",
@@ -266,7 +266,7 @@ export class MandatoryAttendanceService implements OnModuleInit, OnModuleDestroy
               throw new BadRequestException("Créneau étranger à la séance.");
             const selection = await tx.pollVoteOption.findFirst({ where: { pollId: id, optionId: entry.optionId, vote: { userId } } });
             if (!selection) throw new BadRequestException("Cet étudiant n’a pas voté pour cet horaire.");
-            assertAttendanceStarted(poll.options.find((option) => option.id === entry.optionId));
+            if (!byScan) assertAttendanceStarted(poll.options.find((option) => option.id === entry.optionId));
             const mark = person.marks.find((m) => m.optionId === entry.optionId);
             if (entry.version !== (mark?.version ?? 0))
               throw new ConflictException("Ce pointage a été modifié. Actualisez la liste.");
@@ -321,14 +321,14 @@ export class MandatoryAttendanceService implements OnModuleInit, OnModuleDestroy
         }
         await tx.poll.update({
           where: { id },
-          data: { attendanceLockedAt: poll.attendanceLockedAt ?? new Date() },
+          data: { attendanceLockedAt: poll.attendanceLockedAt ?? (byScan ? null : new Date()) },
         });
         await reconcileAbsences(tx, ids, poll.group.name);
       },
       { timeout: 30000 },
     );
     await this.publish(id);
-    return this.roster(actor, id);
+    return byScan ? undefined : this.roster(actor, id);
   }
   async confirmAbsence(actor: Actor, id: string, userId: string, dto: ConfirmAbsenceDto) {
     await this.db.$transaction(

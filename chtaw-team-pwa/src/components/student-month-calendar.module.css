@@ -6,15 +6,15 @@
 .toolbar h2 { margin: 0; font-size: 1.1rem; text-transform: capitalize; }
 .arrows { display: flex; gap: 6px; flex-shrink: 0; }
 .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-.weekday { text-align: center; color: var(--muted); font-size: .72rem; padding: 4px 0 7px; }
-.day { position: relative; min-width: 0; height: 48px; border: 1px solid transparent; border-radius: 10px; background: var(--surface-alt); color: var(--ink); cursor: pointer; display: flex; align-items: center; justify-content: center; font: inherit; font-size: .85rem; padding: 0 0 10px; }
+.weekday { text-align: center; color: var(--ink); font-weight: 700; font-size: .8rem; padding: 4px 0 7px; }
+.day { position: relative; min-width: 0; height: 48px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); cursor: pointer; display: flex; align-items: center; justify-content: center; font: inherit; font-size: 1rem; padding: 0 0 10px; }
 .day[data-outside="true"] { opacity: .38; }
-.day[data-has-sessions="true"] { font-weight: 650; }
+.day[data-has-sessions="true"] { font-weight: 800; background: var(--brand-accent); border-color: var(--primary); color: #29143e; }
 .day[data-today="true"] { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
 .day[aria-pressed="true"] { background: #7c3aed; color: white; }
 .day[aria-pressed="true"][data-today="true"] { outline: 2px solid var(--primary); outline-offset: 2px; }
 .day:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.counter { position: absolute; bottom: 3px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 20px; background: #7c3aed; color: white; font-size: .6rem; line-height: 15px; text-align: center; }
+.counter { position: absolute; bottom: 3px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 20px; background: #7c3aed; color: white; font-size: .7rem; line-height: 15px; text-align: center; }
 .day[aria-pressed="true"] .counter { background: white; color: #7c3aed; }
 .details { min-width: 0; display: grid; gap: 10px; }
 .details > h2 { font-size: 1rem; margin: 0 0 2px; }

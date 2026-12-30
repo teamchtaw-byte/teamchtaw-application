@@ -25,10 +25,11 @@ function fixture() {
 }
 
 describe("Session single reservation", () => {
-  it("rejects a second POST and multiple selections, even on a legacy singleChoice=false session", async () => {
+  it("rejects a second POST, and lets a student reserve a second slot without touching the first", async () => {
     const f = fixture();
     await expect(f.service.vote(f.actor, "poll", { optionIds: ["b"] })).rejects.toThrow();
-    await expect(f.service.vote(f.actor, "poll", { optionIds: ["a", "b"] }, true)).rejects.toThrow();
+    await f.service.vote(f.actor, "poll", { optionIds: ["a", "b"] }, true);
+    expect(f.tx.pollVoteOption.createMany).toHaveBeenCalledWith({ data: [{ voteId: "vote", optionId: "b", pollId: "poll" }] });
     expect(f.tx.pollVoteOption.deleteMany).not.toHaveBeenCalled();
   });
   it("changes the choice under the poll lock, checking the target before releasing the original", async () => {
@@ -58,7 +59,7 @@ describe("Session single reservation", () => {
     jest.useFakeTimers().setSystemTime(new Date("2099-01-01T10:00:00Z"));
     try {
       const f = fixture();
-      for (const optionIds of [[], ["a"], ["b"]])
+      for (const optionIds of [[], ["b"], ["a", "b"]])
         await expect(f.service.vote(f.actor, "poll", { optionIds }, true)).rejects.toThrow("commencé");
       expect(f.tx.pollVoteOption.deleteMany).not.toHaveBeenCalled();
     } finally { jest.useRealTimers(); }
@@ -78,10 +79,11 @@ describe("Session single reservation", () => {
     const f = fixture(); f.current.status = "CLOSED";
     await expect(f.service.vote(f.actor, "poll", { optionIds: ["b"] }, true)).rejects.toThrow("clôturé");
   });
-  it("preserves historical multiple selections", async () => {
+  it("removes only the unticked slot", async () => {
     const f = fixture(); f.existing.options.push({ optionId: "b", version: 0, attendance: "NON_VERIFIE" });
-    await expect(f.service.vote(f.actor, "poll", { optionIds: ["a"] }, true)).rejects.toThrow("historiques");
-    expect(f.tx.pollVoteOption.deleteMany).not.toHaveBeenCalled();
+    await f.service.vote(f.actor, "poll", { optionIds: ["a"] }, true);
+    expect(f.tx.pollVoteOption.deleteMany).toHaveBeenCalledWith({ where: { voteId: "vote", optionId: { in: ["b"] } } });
+    expect(f.tx.pollVoteOption.createMany).not.toHaveBeenCalled();
   });
   it("does not allow withdrawing ordinary polls", async () => {
     const f = fixture(); f.current.type = "ORDINARY";

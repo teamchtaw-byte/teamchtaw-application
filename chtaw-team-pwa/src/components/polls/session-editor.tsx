@@ -1,10 +1,13 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { roomsService } from "@/services/rooms.service";
+import { randomUUID } from "@/lib/uuid";
 import { useCopy } from "@/lib/i18n";
 import { useCommunity } from "@/stores/community";
 import { attendanceService, type SessionInput } from "@/services/attendance.service";
 import { localDateTime, tunisDateTime } from "@/features/session-polls";
 import { Button } from "@/components/ui/button";
+import { DateTimeField } from "@/components/ui/date-time-field";
 import { Modal } from "@/components/ui/dialog";
 import { attempt } from "@/components/shared";
 import type { Poll } from "@/types";
@@ -33,9 +36,16 @@ export function SessionEditor({ poll, groupId: fixedGroupId, close, votesOnly = 
         label: o.label,
         startsAt: o.startsAt ? localDateTime(o.startsAt) : "",
         capacity: o.capacity?.toString() ?? "",
-      })) ?? [{ key: crypto.randomUUID(), label: "Horaire 1", startsAt: "", capacity: "" }],
+        room: o.room ?? "",
+      })) ?? [{ key: randomUUID(), label: "Horaire 1", startsAt: "", capacity: "", room: "" }],
   );
   const [busy, setBusy] = useState(false);
+  const [rooms, setRooms] = useState<string[]>([]);
+  useEffect(() => {
+    let active = true;
+    void roomsService.list().then((list) => { if (active && Array.isArray(list)) setRooms(list.map((room) => room.name)); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
   const locked = !!poll?.votes.length || !!poll?.attendanceLockedAt;
   const mandatory = poll ? !!poll.mandatoryAttendance : false;
   return (
@@ -60,9 +70,10 @@ export function SessionEditor({ poll, groupId: fixedGroupId, close, votesOnly = 
                 description,
                 type: "SESSION",
                 mandatoryAttendance: mandatory,
-                singleChoice: true,
+                singleChoice: false,
                 status,
                 capacities: slots.map((s) => Number(s.capacity)),
+                rooms: slots.map((s) => s.room),
                 options: locked ? poll!.options.map((o) => o.label) : slots.map((_, index) => `Horaire ${index + 1}`),
                 startsAt: locked
                   ? poll!.options.map((o) => o.startsAt!)
@@ -120,7 +131,7 @@ export function SessionEditor({ poll, groupId: fixedGroupId, close, votesOnly = 
         </label>
         <p className="muted">
           {copy(
-            "De 1 à 100 créneaux en heure de Tunis. Durée automatique : 1 h 30. Un seul choix par étudiant. Les horaires sont verrouillés dès le premier vote.",
+            "De 1 à 100 créneaux en heure de Tunis. Durée automatique : 1 h 30. Chaque étudiant peut choisir plusieurs horaires. Les horaires sont verrouillés dès le premier vote.",
           )}{" "}
         </p>
         {mandatory && !votesOnly && (
@@ -136,24 +147,19 @@ export function SessionEditor({ poll, groupId: fixedGroupId, close, votesOnly = 
               {" "}
               {copy("Horaire")} {index + 1}
             </legend>
-            <label>
-              {copy("Date et heure")}{" "}
-              <input
-                required
-                type="datetime-local"
-                disabled={locked}
-                value={slot.startsAt}
-                onChange={(e) =>
-                  setSlots((rows) =>
-                    rows.map((s) => (s.key === slot.key ? { ...s, startsAt: e.target.value } : s)),
-                  )
-                }
-              />
-            </label>
+            <DateTimeField label={copy("Date et heure")} disabled={locked || busy} value={slot.startsAt}
+              onChange={(startsAt) => setSlots((rows) => rows.map((s) => (s.key === slot.key ? { ...s, startsAt } : s)))} />
             <label>
               {copy("Nombre maximal de participants")}
               <input required type="number" min={1} max={2147483647} step={1} value={slot.capacity}
                 onChange={(e) => setSlots((rows) => rows.map((s) => s.key === slot.key ? { ...s, capacity: e.target.value } : s))} />
+            </label>
+            <label>
+              {copy("Salle")}
+              <select value={slot.room} onChange={(e) => setSlots((rows) => rows.map((s) => s.key === slot.key ? { ...s, room: e.target.value } : s))}>
+                <option value="">{copy("Non précisée")}</option>
+                {[...new Set([...rooms, ...(slot.room ? [slot.room] : [])])].map((name) => <option key={name} value={name}>{name}</option>)}
+              </select>
             </label>
             <p className="small muted">{copy("Durée : 1 h 30 · Africa/Tunis")}</p>
             <Button
@@ -174,10 +180,11 @@ export function SessionEditor({ poll, groupId: fixedGroupId, close, votesOnly = 
             setSlots((rows) => [
               ...rows,
               {
-                key: crypto.randomUUID(),
+                key: randomUUID(),
                 label: `Horaire ${rows.length + 1}`,
                 startsAt: "",
                 capacity: "",
+                room: "",
               },
             ])
           }

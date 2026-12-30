@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { StudentHome } from "./student-home";
 import { AvailableSessions } from "./available-sessions";
 import { useCommunity } from "@/stores/community";
@@ -19,16 +19,15 @@ beforeEach(() => {
   ] });
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
-it("shows compact public/private home groups and keeps search and the booking destination", () => {
+it("shows compact public/private home groups and the booking destination, without a search bar", () => {
   render(<StudentHome />);
-  expect(screen.getByRole("heading", { name: "Accueil" }).textContent).toBe("Accueil.");
+  expect(screen.getByRole("heading", { name: "Accueil" }).textContent).toBe("Accueil");
   expect(screen.getByRole("link", { name: "Réservez votre séance" }).getAttribute("href")).toBe("/app/calendar");
   expect(screen.getByRole("region", { name: /GROUPE PUBLIC/ })).toBeTruthy();
   expect(screen.getByRole("region", { name: /GROUPES PRIVÉS/ })).toBeTruthy();
   expect(screen.queryByText("Ouvrir la conversation")).toBeNull(); expect(screen.queryByText("Secret")).toBeNull();
-  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "privé" } });
+  expect(screen.queryByRole("searchbox")).toBeNull();
   expect(screen.getByRole("link", { name: /Groupe privé/ })).toBeTruthy();
-  expect(screen.queryByRole("region", { name: /GROUPE PUBLIC/ })).toBeNull();
 });
 it("reuses the existing notification state for an unread message indicator", () => {
   useNotifications.setState({ items: [{ id: "notification", type: "MESSAGE", groupId: "g1", readAt: null } as never] });
@@ -69,7 +68,7 @@ it("renders an uncapped session with votes and no invented capacity bar", () => 
 it("translates home, session headings and statuses into English", () => {
   usePreferences.setState({ language: "en" });
   render(<><StudentHome /><AvailableSessions /></>);
-  expect(screen.getByRole("heading", { name: "Home" }).textContent).toBe("Home.");
+  expect(screen.getByRole("heading", { name: "Home" }).textContent).toBe("Home");
   expect(screen.getByRole("heading", { name: "Available sessions" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Booked/ })).toBeNull(); expect(screen.getByText(/5 places left/)).toBeTruthy();
 });

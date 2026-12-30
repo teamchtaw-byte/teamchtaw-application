@@ -1,4 +1,4 @@
-import { AdminScreen } from "@/components/admin/admin-screen";
+import { AdminHome } from "@/components/admin/admin-home";
 export default function Page() {
-  return <AdminScreen />;
+  return <AdminHome />;
 }

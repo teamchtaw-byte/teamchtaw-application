@@ -124,7 +124,10 @@ describe("Persistent notifications, real PostgreSQL and Socket.IO", () => {
     try {
       await automatic.work();
       const response = await api().post("/api/v1/groups/" + groupId + "/messages").auth(admin.token, { type: "bearer" }).send({ text: "Automatic delivery integration" }).expect(201);
-      expect(await db.notification.count({ where: { entityId: response.body.id } })).toBe(2);
+      // La réponse n'attend plus les notifications : elles arrivent juste après.
+      const delivered = () => db.notification.count({ where: { entityId: response.body.id } });
+      for (let i = 0; i < 100 && await delivered() < 2; i++) await new Promise(resolve => setTimeout(resolve, 100));
+      expect(await delivered()).toBe(2);
       expect(await db.notification.count({ where: { entityId: response.body.id, userId: admin.id } })).toBe(0);
     } finally { await automatic.onModuleDestroy(); }
   });

@@ -14,6 +14,8 @@ import {
   ClipboardCheck,
   Mail,
   House,
+  QrCode,
+  ScanLine,
 } from "lucide-react";
 import { useCommunity } from "@/stores/community";
 import { destination } from "@/lib/utils";
@@ -43,14 +45,16 @@ export function Shell({ children, admin = false, organizer = false }: { children
       ? [
           { href: "/app", label: t("Accueil"), Icon: House },
           { href: "/app/calendar", label: t("Séances"), Icon: CalendarDays },
+          { href: "/scan", label: t("Scanner"), Icon: ScanLine },
           { href: "/app/attendance", label: t("Présences"), Icon: ClipboardCheck },
           { href: "/app/groups", label: t("Groupes"), Icon: Users },
         ]
       : user.role === "ADMIN" ? [
-          { href: "/admin", label: t("Tableau de bord"), Icon: ChartNoAxesColumn },
+          { href: "/admin", label: t("Accueil"), Icon: House },
           { href: "/app", label: t("Conversations"), Icon: MessageCircle },
           { href: "/admin/users", label: t("Membres"), Icon: Users },
           { href: "/admin/calendar", label: t("Calendrier"), Icon: CalendarDays },
+          { href: "/admin/analytics", label: t("Tableau de bord"), Icon: ChartNoAxesColumn },
           { href: "/admin/polls", label: t("Sondages"), Icon: ChartNoAxesColumn },
           { href: "/admin/collaborators", label: t("Collaborateurs"), Icon: Handshake },
           { href: "/admin/administrators", label: t("Administrateurs"), Icon: UserRoundCog },
@@ -58,6 +62,8 @@ export function Shell({ children, admin = false, organizer = false }: { children
           { href: "/admin/groups", label: t("Groupes"), Icon: Layers },
           { href: "/admin/establishments", label: t("Établissements"), Icon: School },
           { href: "/admin/contact", label: t("Demandes de contact"), Icon: Mail },
+          { href: "/admin/presence", label: t("QR présence"), Icon: QrCode },
+          { href: "/admin/payments", label: t("QR paiement"), Icon: QrCode },
         ] : [
           { href: "/app", label: t("Conversations"), Icon: MessageCircle },
           { href: "/collaborator", label: t("Mon calendrier"), Icon: CalendarDays },
@@ -65,7 +71,7 @@ export function Shell({ children, admin = false, organizer = false }: { children
           { href: "/collaborator/attendance", label: t("Présences"), Icon: CalendarDays },
           { href: "/collaborator/reports", label: t("Signalements"), Icon: Layers },
         ];
-  const mobileItems = user.role === "ADMIN" ? links.slice(0, 4).map(link => link.href === "/admin" ? { ...link, label: t("Analyses") } : link) : user.role === "COLLABORATOR" ? links.filter((link) => ["/collaborator", "/collaborator/polls", "/collaborator/attendance"].includes(link.href)) : links;
+  const mobileItems = user.role === "ADMIN" ? links.slice(0, 4) : user.role === "COLLABORATOR" ? links.filter((link) => ["/collaborator", "/collaborator/polls", "/collaborator/attendance"].includes(link.href)) : links;
   const moreItems = user.role === "ADMIN" ? links.slice(4) : user.role === "COLLABORATOR" ? links.filter((link) => !mobileItems.includes(link)) : [];
   return (
     <div

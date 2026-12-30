@@ -36,3 +36,4 @@
   .panel .filters { grid-template-columns: 1fr; }
   .table .row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "selection" "identity" "status" "subject" "date" "actions"; }
 }
+.table .selection::before { display: none !important; }

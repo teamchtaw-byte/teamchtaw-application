@@ -33,29 +33,37 @@ export class SessionCalendarController {
         lt: new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 1) - 3600000),
       } : undefined;
       const entries = await tx.sessionCalendarEntry.findMany({
-        where: { userId, ...(range ? { selectedSlot: { startsAt: range } } : {}), session: { archivedAt: null, type: "SESSION", ...(user.role === "USER" ? {} : { authorId: userId }) } },
+        where: { userId, session: { ...(range ? { options: { some: { startsAt: range, selections: { some: { vote: { userId } } } } } } : {}), archivedAt: null, type: "SESSION", ...(user.role === "USER" ? {} : { authorId: userId }) } },
         include: { selectedSlot: { select: { id: true, label: true, startsAt: true, endsAt: true } }, session: { include: {
           author: { select: { id: true, firstName: true, lastName: true } },
           group: { select: { id: true, name: true } },
           groups: { include: { group: { select: { id: true, name: true } } } },
-          options: { orderBy: { position: "asc" }, ...(month ? { take: 0 } : {}) },
+          options: { orderBy: { position: "asc" } },
+          votes: { where: { userId }, select: { options: { select: { optionId: true } } } },
         } } },
         orderBy: { id: "asc" }, take: query.limit + 1,
         ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
       });
       const now = Date.now();
       return {
-        items: entries.slice(0, query.limit).map(({ session, selectedSlot, ...entry }) => ({
-          ...entry,
-          temporalStatus: calendarPhase(session.status === "CANCELLED", month ? (selectedSlot ? [selectedSlot] : []) : session.options.filter(slot => !entry.selectedSlotId || slot.id === entry.selectedSlotId), now),
-          attendanceLocked: Boolean(session.attendanceLockedAt),
-          title: session.question, description: session.description, organizer: session.author,
-          groups: [...new Map([session.group, ...session.groups.map(row => row.group)].map(group => [group.id, group])).values()],
-          slots: (month ? (selectedSlot ? [selectedSlot] : []) : session.options).filter(slot => !entry.selectedSlotId || slot.id === entry.selectedSlotId).map(slot => ({
-            id: slot.id, label: slot.label, startsAt: slot.startsAt,
-            endsAt: slot.endsAt ?? (slot.startsAt ? new Date(slot.startsAt.getTime() + 90 * 60000) : null),
-          })),
-        })),
+        items: entries.slice(0, query.limit).map(({ session, selectedSlot, ...entry }) => {
+          const reserved = new Set(session.votes?.[0]?.options.map(option => option.optionId) ?? []);
+          if (selectedSlot) reserved.add(selectedSlot.id);
+          // L'organisateur (sans réservation) voit tous les horaires ; l'élève, les siens.
+          const mine = (entry.selectedSlotId ? session.options.filter(slot => reserved.has(slot.id)) : session.options)
+            .filter(slot => !range || (!!slot.startsAt && slot.startsAt >= range.gte && slot.startsAt < range.lt));
+          return {
+            ...entry,
+            temporalStatus: calendarPhase(session.status === "CANCELLED", mine, now),
+            attendanceLocked: Boolean(session.attendanceLockedAt),
+            title: session.question, description: session.description, organizer: session.author,
+            groups: [...new Map([session.group, ...session.groups.map(row => row.group)].map(group => [group.id, group])).values()],
+            slots: mine.map(slot => ({
+              id: slot.id, label: slot.label, startsAt: slot.startsAt,
+              endsAt: slot.endsAt ?? (slot.startsAt ? new Date(slot.startsAt.getTime() + 90 * 60000) : null),
+            })),
+          };
+        }),
         nextCursor: entries.length > query.limit ? entries[query.limit - 1]?.id : null,
       };
     });

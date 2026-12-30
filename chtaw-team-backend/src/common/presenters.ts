@@ -66,7 +66,7 @@ export function presentPoll(poll: Prisma.PollGetPayload<{ include: typeof pollIn
     createdAt: poll.createdAt,
     singleChoice: poll.singleChoice,
     endsAt: poll.endsAt ?? undefined,
-    options: poll.options.map((o) => ({ id: o.id, label: o.label, startsAt: o.startsAt, endsAt: o.endsAt, capacity: o.capacity, validatedAt: o.validatedAt })),
+    options: poll.options.map((o) => ({ id: o.id, label: o.label, startsAt: o.startsAt, endsAt: o.endsAt, capacity: o.capacity, room: o.room, validatedAt: o.validatedAt })),
     votes: poll.votes.map((v) => ({
       userId: v.userId,
       createdAt: v.createdAt,

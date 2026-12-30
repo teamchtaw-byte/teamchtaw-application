@@ -1,5 +1,6 @@
 "use client";
 import { useCopy } from "@/lib/i18n";
+import { randomUUID } from "@/lib/uuid";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -114,7 +115,7 @@ export function PublishDialog({
               await store.publishPoll({
                 ...v,
                 endsAt: v.endsAt ? new Date(v.endsAt).toISOString() : undefined,
-                id: crypto.randomUUID(),
+                id: randomUUID(),
                 groupId,
                 authorId: store.session!.userId,
                 votes: [],

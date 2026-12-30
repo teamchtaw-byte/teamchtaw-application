@@ -76,6 +76,9 @@ export class CreatePollDto {
   @ArrayMaxSize(100)
   @IsDateString({ strict: true }, { each: true })
   slotEndsAt?: string[];
+  @ApiPropertyOptional({ type: [String], description: "Salle de chaque horaire ; chaîne vide si aucune." })
+  @IsOptional() @IsArray() @ArrayMaxSize(100) @IsString({ each: true }) @MaxLength(60, { each: true })
+  rooms?: string[];
   @ApiPropertyOptional({ type: [Number] })
   @IsOptional() @IsArray() @ArrayMaxSize(100) @IsInt({ each: true }) @Min(1, { each: true })
   capacities?: number[];

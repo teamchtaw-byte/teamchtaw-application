@@ -4,3 +4,4 @@ export function tablePage<T>(items: readonly T[], requestedPage: number) {
   const page = Math.max(1, Math.min(requestedPage, pages));
   return { page, pages, items: items.slice((page - 1) * TABLE_PAGE_SIZE, page * TABLE_PAGE_SIZE) };
 }
+export const MEMBERS_PAGE_SIZE = 20;

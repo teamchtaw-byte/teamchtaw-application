@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Providers } from "@/components/providers";
 import { preferenceBootstrap } from "@/lib/preference-bootstrap";
 import "@/styles/globals.css";
+import "@/styles/ios.css";
 export const metadata: Metadata = {
   title: { default: "Team Chtaw — Votre collectif, partout", template: "%s · Team Chtaw" },
   description:

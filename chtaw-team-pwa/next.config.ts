@@ -30,6 +30,8 @@ const csp = [
 ].join("; ");
 const config: NextConfig = {
   agentRules: false,
+  // Essai depuis un téléphone sur le même Wi-Fi (serveur de développement seulement).
+  allowedDevOrigins: process.env.DEV_ORIGIN ? [process.env.DEV_ORIGIN] : undefined,
   output: process.env.CHTAW_STANDALONE === "1" ? "standalone" : undefined,
   devIndicators: false,
   turbopack: { root: fileURLToPath(new URL(".", import.meta.url)) },

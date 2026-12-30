@@ -17,14 +17,14 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); useCommunity.setState({ vote: originalVote }); });
 
-it("uses one choice even when a historical session advertises multiple choice", async () => {
+it("lets a student pick several slots of the same session", async () => {
   render(<PollCard poll={poll} />);
   fireEvent.click(screen.getByRole("button", { name: "a" }));
   fireEvent.click(screen.getByRole("button", { name: "b" }));
+  expect(screen.getByRole("button", { name: "a" }).getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(screen.getByRole("button", { name: "Confirmer le vote" }));
-  await waitFor(() => expect(useCommunity.getState().vote).toHaveBeenCalledWith("poll", ["b"], false));
-  expect(screen.getAllByText(/0 \/ 1/)).toHaveLength(2);
-  expect(screen.getAllByText(/1 h 30/)).toHaveLength(2);
+  await waitFor(() => expect(useCommunity.getState().vote).toHaveBeenCalledWith("poll", ["a", "b"], false));
+  expect(screen.getAllByText(/1 places disponibles/)).toHaveLength(2);
 });
 it("shows full slots while allowing the current student to withdraw their own full reservation", async () => {
   render(<PollCard poll={{ ...poll, votes: [{ userId: user.id, optionIds: ["a"] }, { userId: "other", optionIds: ["b"] }] }} />);

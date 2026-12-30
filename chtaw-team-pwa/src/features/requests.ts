@@ -4,14 +4,16 @@ export interface RequestFilters {
   search: string;
   status: Status | "ALL";
   groupId: string;
+  schoolId: string;
   start: string;
   end: string;
-  order: "recent" | "oldest";
+  order: "recent" | "oldest" | "school";
 }
 export const defaultRequestFilters: RequestFilters = {
   search: "",
   status: "PENDING",
   groupId: "",
+  schoolId: "",
   start: "",
   end: "",
   order: "recent",
@@ -38,11 +40,16 @@ export function filterRequests(users: User[], filters: RequestFilters, groups: G
         terms.every((term) => text.includes(term)) &&
         (filters.status === "ALL" || user.status === filters.status) &&
         (!memberIds || memberIds.has(user.id)) &&
+        (!filters.schoolId || user.establishment?.id === filters.schoolId) &&
         (!filters.start || day >= filters.start) &&
         (!filters.end || day <= filters.end)
       );
     })
     .sort((a, b) => {
+      if (filters.order === "school") {
+        const school = (a.establishment?.name ?? "\uffff").localeCompare(b.establishment?.name ?? "\uffff", "fr");
+        return school || a.lastName.localeCompare(b.lastName, "fr") || a.id.localeCompare(b.id);
+      }
       const delta =
         new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime() || a.id.localeCompare(b.id);
       return filters.order === "oldest" ? delta : -delta;

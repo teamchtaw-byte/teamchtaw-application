@@ -36,8 +36,9 @@ export class NotificationsWorker implements OnModuleInit, OnModuleDestroy {
         .catch(() => this.logger.warn("Notification worker will retry."));
     };
     this.unsubscribe = this.events.subscribe(async (event) => {
-      if (["message:created", "poll:created", "poll:updated"].includes(event.name))
-        await this.work();
+      // Sans attendre : créer les notifications de tout un groupe ne doit pas retarder l'envoi du message.
+      // En cas d'échec, l'évènement reste en base et le minuteur le reprend.
+      if (["message:created", "poll:created", "poll:updated"].includes(event.name)) run();
     });
     this.timer = setInterval(run, 15000);
     this.timer.unref();

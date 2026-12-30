@@ -1,13 +1,12 @@
 .page { min-width: 0; display: flex; flex-direction: column; gap: 18px; }
 .page > header { margin-bottom: 0; }
-.book { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 14px 18px; border-radius: 15px; background: #7636ce; color: #fff; font-size: 14px; font-weight: 700; box-shadow: 0 4px 14px #6828b51a; transition: background-color 160ms, transform 160ms; }
+.book { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 16px 18px; border-radius: 15px; background: #7636ce; color: #fff; font-size: 17px; font-weight: 700; box-shadow: 0 4px 14px #6828b51a; transition: background-color 160ms, transform 160ms; }
 .book span { flex: 1; }
 .book:hover { background: #6524bb; transform: translateY(-1px); }
 :global([data-theme="dark"]) .book { background: #8750db; }
-.search { width: 100%; margin: 0; }
 .section { display: grid; gap: 9px; min-width: 0; }
-.caption { display: flex; align-items: center; gap: 8px; margin: 0 2px; font-size: 10px; font-weight: 750; letter-spacing: .09em; color: var(--muted); }
-.caption > span { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 2px 5px; border-radius: 7px; font-size: 10px; letter-spacing: 0; background: var(--surface-alt); color: var(--primary); }
+.caption { display: flex; align-items: center; gap: 8px; margin: 6px 2px 0; font-size: 13px; font-weight: 750; letter-spacing: .06em; color: var(--ink); }
+.caption > span { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 2px 5px; border-radius: 7px; font-size: 12px; letter-spacing: 0; background: var(--surface-alt); color: var(--primary); }
 .list { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow: hidden; }
 .group { display: flex; align-items: center; gap: 13px; padding: 13px 16px; min-height: 76px; transition: background-color 150ms; }
 .group + .group { border-top: 1px solid var(--line); }
@@ -16,10 +15,33 @@
 .group :global(.avatar img) { width: 100%; height: 100%; object-fit: cover; }
 .group :global(.avatar .brand-logo) { object-fit: contain; }
 .name { min-width: 0; flex: 1; display: grid; gap: 5px; }
-.name strong { font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
-.name > span { color: var(--muted); font-size: 11px; line-height: 1.5; }
+.name strong { font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; }
+.name > span { color: var(--muted); font-size: 14px; line-height: 1.5; }
 .arrow { color: var(--muted); flex-shrink: 0; }
-.unread { width: 9px; height: 9px; background: var(--primary); border-radius: 50%; flex-shrink: 0; }
+.unread { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: #7c3aed; color: #fff; font-size: 12px; font-weight: 700; line-height: 1; flex-shrink: 0; }
+.section .name > .unread { overflow: visible; }
 .empty { padding: 18px 0; }
-@media (max-width: 480px) { .page { gap: 16px; } .group { padding: 12px; gap: 11px; } .book { font-size: 13px; padding-inline: 15px; } }
+@media (max-width: 480px) { .page { gap: 16px; } .group { padding: 12px; gap: 11px; } .book { font-size: 16px; padding-inline: 15px; } }
 @media (prefers-reduced-motion: reduce) { .book, .group { transition: none; } .book:hover { transform: none; } }
+.hero { position: relative; overflow: hidden; display: grid; justify-items: start; gap: 2px; padding: 20px; border-radius: 24px; color: #fff; background: linear-gradient(135deg, #1b0b30, #43167a 60%, #7636ce); box-shadow: 0 10px 24px #43167a33; }
+.hero p { margin: 0 0 6px; font-size: 14px; opacity: .85; }
+.hero strong { font-size: 40px; line-height: 1.05; }
+.hero span { font-size: 14px; text-transform: capitalize; }
+.hero .heroEmpty { text-transform: none; font-size: 17px; font-weight: 650; }
+.heroArt { position: absolute; right: -14px; top: 14px; width: 130px; height: 130px; opacity: .14; transform: rotate(-12deg); }
+.heroButton { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; min-height: 40px; padding: 8px 16px; border-radius: 999px; background: #fff; color: #43167a; font-size: 14px; font-weight: 700; }
+.srOnly { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+/* Liste des groupes compacte, façon iPhone */
+.section { gap: 6px; }
+.section .caption { font-size: 12px; font-weight: 600; letter-spacing: .03em; color: var(--muted); margin: 0 14px; }
+.section .caption > span { display: none; }
+.section .list { border: 0; border-radius: 18px; }
+.section .group { position: relative; min-height: 60px; padding: 8px 14px; gap: 12px; }
+.section .group + .group { border-top: 0; }
+.section .group + .group::before { content: ""; position: absolute; top: 0; left: 70px; right: 0; border-top: .5px solid var(--line); }
+.section .group :global(.avatar) { width: 44px; height: 44px; border-radius: 50%; font-size: 14px; }
+.section .name { gap: 1px; }
+.section .name strong, .section .name > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.section .name strong { font-size: 15px; font-weight: 650; }
+.section .name > span { font-size: 13px; }
+.section .arrow { opacity: .55; }

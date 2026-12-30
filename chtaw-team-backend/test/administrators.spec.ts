@@ -60,7 +60,7 @@ describe("Shared administration agents", () => {
       refreshSession: { findMany: jest.fn().mockResolvedValue([{ id: "old-session" }]), updateMany: jest.fn() },
       accountLink: { updateMany: jest.fn() }, pushSubscription: { deleteMany: jest.fn() },
       groupMember: { findMany: jest.fn().mockResolvedValue([]), deleteMany: jest.fn() }, group: { findMany: jest.fn().mockResolvedValue([]) },
-      sessionAttendanceEdit: { deleteMany: jest.fn(), updateMany: jest.fn() }, sessionMark: { deleteMany: jest.fn() }, sessionParticipant: { deleteMany: jest.fn() }, pollVote: { deleteMany: jest.fn() }, attendanceEdit: { deleteMany: jest.fn(), updateMany: jest.fn() }, poll: { deleteMany: jest.fn(), updateMany: jest.fn() }, message: { deleteMany: jest.fn(), updateMany: jest.fn() }, media: { updateMany: jest.fn() }, admissionDecision: { updateMany: jest.fn(), deleteMany: jest.fn() }, organizerAbsenceAlert: { deleteMany: jest.fn() }, organizerAbsenceState: { deleteMany: jest.fn() },
+      sessionAttendanceEdit: { deleteMany: jest.fn(), updateMany: jest.fn() }, sessionMark: { deleteMany: jest.fn() }, sessionParticipant: { deleteMany: jest.fn() }, pollVote: { deleteMany: jest.fn() }, payment: { deleteMany: jest.fn() }, attendanceEdit: { deleteMany: jest.fn(), updateMany: jest.fn() }, poll: { deleteMany: jest.fn(), updateMany: jest.fn() }, message: { deleteMany: jest.fn(), updateMany: jest.fn() }, media: { updateMany: jest.fn() }, admissionDecision: { updateMany: jest.fn(), deleteMany: jest.fn() }, organizerAbsenceAlert: { deleteMany: jest.fn() }, organizerAbsenceState: { deleteMany: jest.fn() },
     };
     const events = { publish: jest.fn() };
     const service = new UserBansService({ $transaction: (fn: (tx: unknown) => unknown) => fn(tx) } as never,

@@ -75,7 +75,7 @@ describe("Formulaire de séance et affichage des présences", () => {
       expect(input.options).toHaveLength(count);
       expect(input.startsAt).toHaveLength(count);
       expect(input.status).toBe("CANCELLED");
-      expect(input.singleChoice).toBe(true);
+      expect(input.singleChoice).toBe(false);
       expect(input.startsAt[0]).toBe(poll.options[0]!.startsAt);
     }
   });

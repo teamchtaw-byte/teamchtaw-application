@@ -27,7 +27,7 @@ export function validatePoll(dto: CreatePollDto, editing = false) {
       throw new BadRequestException("Chaque créneau exige une capacité entière strictement positive.");
     if (!editing && dto.startsAt.some((value) => Date.parse(value) <= Date.now()))
       throw new BadRequestException("Les créneaux doivent être dans le futur.");
-    dto.singleChoice = true;
+    dto.singleChoice = false;
     dto.endsAt = undefined;
     dto.slotEndsAt = dto.startsAt.map((start) => new Date(Date.parse(start) + 90 * 60000).toISOString());
     if (!editing) validateSessionOverlap(dto.startsAt);

@@ -86,6 +86,7 @@ export class PollsService {
               position,
               validatedAt: dto.type === "SESSION" ? null : undefined,
               capacity: dto.type === "SESSION" ? dto.capacities![position] : null,
+              room: dto.type === "SESSION" ? dto.rooms?.[position] || null : null,
               startsAt: dto.type === "SESSION" ? new Date(dto.startsAt![position]!) : null,
               endsAt:
                 dto.type === "SESSION" && dto.slotEndsAt?.[position]
@@ -154,16 +155,19 @@ export class PollsService {
       if (
         (!dto.optionIds.length && !(replace && current.type === "SESSION")) ||
         new Set(dto.optionIds).size !== dto.optionIds.length ||
-        ((current.singleChoice || current.type === "SESSION") && dto.optionIds.length > 1) ||
+        (current.singleChoice && current.type !== "SESSION" && dto.optionIds.length > 1) ||
         dto.optionIds.some((optionId) => !current.options.some((o) => o.id === optionId))
       )
         throw new BadRequestException("Sélection invalide.");
+      // Seuls les horaires ajoutés ou retirés comptent : les autres gardent leur réservation et leur pointage.
+      const oldOptions = existing?.options ?? [];
+      const added = dto.optionIds.filter((optionId) => !oldOptions.some((o) => o.optionId === optionId));
+      const removed = oldOptions.filter((o) => !dto.optionIds.includes(o.optionId));
       if (current.type === "SESSION") {
-        const oldOptions = existing?.options ?? [];
-        if (oldOptions.length > 1)
-          throw new ConflictException("Votes historiques multiples : décision de l’organisateur nécessaire. Aucun vote supprimé.");
-        const marked = oldOptions.some((o) => o.version > 0 || o.attendance !== "NON_VERIFIE") ||
-          await tx.sessionMark.count({ where: { pollId: id, userId: actor.id, OR: [{ version: { gt: 0 } }, { attendance: { not: "NON_VERIFIE" } }] } });
+        const unchanged = async () => presentPoll(await tx.poll.findUniqueOrThrow({ where: { id }, include: pollInclude }));
+        if (!added.length && !removed.length) return unchanged();
+        const marked = removed.length > 0 && (removed.some((o) => o.version > 0 || o.attendance !== "NON_VERIFIE") ||
+          await tx.sessionMark.count({ where: { pollId: id, userId: actor.id, optionId: { in: removed.map((o) => o.optionId) }, OR: [{ version: { gt: 0 } }, { attendance: { not: "NON_VERIFIE" } }] } }));
         const participant = await tx.sessionParticipant.findUnique({ where: { pollId_userId: { pollId: id, userId: actor.id } } });
         if (marked || participant?.absenceConfirmedAt)
           throw new ConflictException("Votre pointage a commencé : modification du vote refusée.");
@@ -172,15 +176,15 @@ export class PollsService {
           return !option?.startsAt || option.startsAt <= new Date();
         };
         const assertOpen = () => {
-          if (oldOptions.some((o) => closed(o.optionId)) || dto.optionIds.some(closed))
+          if (removed.some((o) => closed(o.optionId)) || added.some(closed))
             throw new ConflictException("Ce créneau a commencé : les votes, changements et retraits sont fermés.");
         };
         assertOpen();
-        const target = current.options.find((o) => o.id === dto.optionIds[0]);
-        if (target && !oldOptions.some((o) => o.optionId === target.id)) {
+        for (const optionId of added) {
+          const target = current.options.find((o) => o.id === optionId)!;
           if (target.capacity === null)
             throw new ConflictException("Capacité historique à définir par l’organisateur avant toute inscription.");
-          const count = await tx.pollVoteOption.count({ where: { pollId: id, optionId: target.id } });
+          const count = await tx.pollVoteOption.count({ where: { pollId: id, optionId } });
           if (count >= target.capacity)
             throw new ConflictException("Ce créneau est complet. Votre choix initial est conservé.");
         }
@@ -189,17 +193,15 @@ export class PollsService {
         if (!dto.optionIds.length) {
           if (existing) await tx.pollVote.delete({ where: { id: existing.id } });
           await synchronizeSessionCalendar(tx, id);
-          return presentPoll(await tx.poll.findUniqueOrThrow({ where: { id }, include: pollInclude }));
+          return unchanged();
         }
-        if (existing && oldOptions.length === 1 && oldOptions[0]!.optionId === target?.id)
-          return presentPoll(await tx.poll.findUniqueOrThrow({ where: { id }, include: pollInclude }));
       }
       const vote =
         existing ?? (await tx.pollVote.create({ data: { pollId: id, userId: actor.id } }));
-      if (existing) await tx.pollVoteOption.deleteMany({ where: { voteId: existing.id } });
+      if (removed.length) await tx.pollVoteOption.deleteMany({ where: { voteId: vote.id, optionId: { in: removed.map((o) => o.optionId) } } });
       // Explicit rows avoid nested writes with overlapping composite relation keys.
-      await tx.pollVoteOption.createMany({
-        data: dto.optionIds.map((optionId) => ({ voteId: vote.id, optionId, pollId: id })),
+      if (added.length) await tx.pollVoteOption.createMany({
+        data: added.map((optionId) => ({ voteId: vote.id, optionId, pollId: id })),
       });
       if (current.type === "SESSION" && current.mandatoryAttendance) {
         await tx.sessionParticipant.upsert({

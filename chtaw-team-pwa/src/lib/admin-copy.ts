@@ -435,6 +435,9 @@ POINTAGE DES PRÉSENCES|ATTENDANCE RECORDING
 Page de pointage de la séance|Session attendance page
 Pointage par créneau|Attendance by time slot
 Pointage du créneau|Time slot attendance
+A scanné, à confirmer|Scanned, to confirm
+QR scanné le|QR scanned on
+Présence confirmée.|Attendance confirmed.
 Choisir le créneau|Choose a time slot
 Enregistrement des présences|Saving attendance
 Enregistrer les présences|Save attendance
@@ -519,6 +522,45 @@ La liste n’a pas pu être actualisée :|The list could not be refreshed:
 Membre retiré du groupe.|Member removed from group.
 de «|from “
 » ? Son compte sera conservé.|”? Their account will be kept.
+Lycée non renseigné|School not provided
+Téléphone non renseigné|Phone not provided
+Détails|Details
+Détails de {name}|Details for {name}
+Payées|Paid
+Non payées|Unpaid
+Reste dû|Amount due
+Aucune séance affectée.|No assigned session.
+Présence|Attendance
+Présent|Present
+Absent|Absent
+Présence enregistrée.|Attendance saved.
+Présence modifiable à partir de l’heure de début.|Attendance can be changed from the start time.
+Paiement|Payment
+Payé|Paid
+Non payé|Unpaid
+Paiement enregistré.|Payment saved.
+Trier par|Sort by
+Lycée|High school
+Lycée (A → Z)|High school (A → Z)
+Tous les lycées|All high schools
+Montant payé|Amount paid
+dont avance|including credit
+Enregistrer|Save
+Séances payées|Paid sessions
+Mes salles|My rooms
+Nom de la salle|Room name
+Retirer la salle {name}|Remove room {name}
+Ajouter|Add
+Salle ajoutée.|Room added.
+Salle retirée.|Room removed.
+Salle|Room
+Non précisée|Not specified
+Cette salle existe déjà.|This room already exists.
+Choisir la date et l’heure|Choose date and time
+Mois précédent|Previous month
+Mois suivant|Next month
+Heure|Hour
+Minutes|Minutes
 `
     .trim()
     .split("\n")
