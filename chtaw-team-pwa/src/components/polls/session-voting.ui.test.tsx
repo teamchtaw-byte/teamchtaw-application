@@ -17,25 +17,21 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); useCommunity.setState({ vote: originalVote }); });
 
-it("lets a student pick several slots of the same session", async () => {
-  render(<PollCard poll={poll} />);
+it("sends each slot as soon as a student taps it, without a confirm button", async () => {
+  const { rerender } = render(<PollCard poll={poll} />);
   fireEvent.click(screen.getByRole("button", { name: "a" }));
+  await waitFor(() => expect(useCommunity.getState().vote).toHaveBeenCalledWith("poll", ["a"], false));
+  expect(screen.queryByRole("button", { name: "Confirmer le vote" })).toBeNull();
+  rerender(<PollCard poll={{ ...poll, votes: [{ userId: user.id, optionIds: ["a"] }] }} />);
+  await waitFor(() => expect(screen.getByRole("button", { name: "b" }).hasAttribute("disabled")).toBe(false));
   fireEvent.click(screen.getByRole("button", { name: "b" }));
-  expect(screen.getByRole("button", { name: "a" }).getAttribute("aria-pressed")).toBe("true");
-  // Un seul bouton, dans le cadre du dernier horaire choisi.
-  expect(screen.getByRole("button", { name: "Confirmer le vote" }).parentElement).toBe(screen.getByRole("button", { name: "b" }).parentElement);
-  fireEvent.click(screen.getByRole("button", { name: "Confirmer le vote" }));
-  await waitFor(() => expect(useCommunity.getState().vote).toHaveBeenCalledWith("poll", ["a", "b"], false));
-  expect(screen.getAllByText(/1 places disponibles/)).toHaveLength(2);
+  await waitFor(() => expect(useCommunity.getState().vote).toHaveBeenCalledWith("poll", ["a", "b"], true));
 });
 it("shows full slots while allowing the current student to withdraw their own full reservation", async () => {
   render(<PollCard poll={{ ...poll, votes: [{ userId: user.id, optionIds: ["a"] }, { userId: "other", optionIds: ["b"] }] }} />);
   expect(screen.getAllByText(/Complet/)).toHaveLength(2);
-  fireEvent.click(screen.getByRole("button", { name: "Modifier mon vote" }));
   expect(screen.getByRole("button", { name: "b" }).hasAttribute("disabled")).toBe(true);
-  expect(screen.getByRole("button", { name: "a" }).hasAttribute("disabled")).toBe(false);
   fireEvent.click(screen.getByRole("button", { name: "a" }));
-  fireEvent.click(screen.getByRole("button", { name: "Retirer mon vote" }));
   await waitFor(() => expect(useCommunity.getState().vote).toHaveBeenCalledWith("poll", [], true));
 });
 it("closes only the started slot while a future slot remains selectable", () => {

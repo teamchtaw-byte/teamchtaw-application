@@ -20,7 +20,7 @@ type Session = {
   pollId: string; optionId: string; title: string; group: string; label: string; room: string | null; startsAt: string | null;
   attendance: Attendance; version: number; participantVersion?: number; canMark: boolean; payment: "PAID" | "UNPAID" | "NONE"; amount: number;
 };
-type File = { user: User; sessions: Session[]; totals: { paid: number; unpaid: number; due: number; received: number; credit: number } };
+type File = { user: User; access?: { fee: number; paid: boolean }; sessions: Session[]; totals: { paid: number; unpaid: number; due: number; received: number; credit: number } };
 const json = (body: unknown) => ({ method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 // La coche n'apparaît que si la somme affichée diffère de la somme enregistrée.
@@ -45,7 +45,7 @@ export function MemberDetail({ id }: { id: string }) {
   const [file, setFile] = useState<File | null>(null);
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
-  const [modal, setModal] = useState<"groups" | "assign" | "ban" | "APPROVED" | "REJECTED" | null>(null);
+  const [modal, setModal] = useState<"groups" | "assign" | "ban" | "access" | "APPROVED" | "REJECTED" | null>(null);
   const load = useCallback(async () => {
     try { setFile(await api.request<File>(`/admin/members/${id}`)); setFailed(""); }
     catch (error) { setFailed(error instanceof Error ? error.message : "Actualisation impossible."); }
@@ -115,6 +115,14 @@ export function MemberDetail({ id }: { id: string }) {
       </>}
     </section>
 
+    {file.access && <section className={styles.card} aria-labelledby="member-access">
+      <header className={styles.access}>
+        <h2 id="member-access">{copy("Abonnement à l’application")} · {dt(file.access.fee)}</h2>
+        <span className={styles.badge} data-paid={file.access.paid}>{copy(file.access.paid ? "Payé" : "Non payé")}</span>
+      </header>
+      {!file.access.paid && <Button disabled={busy} onClick={() => setModal("access")}><Check size={16} aria-hidden="true" />{copy("Confirmer le paiement")}</Button>}
+    </section>}
+
     <section className={styles.card} aria-labelledby="member-sessions">
       <h2 id="member-sessions">{copy("Séances")} ({file.sessions.length})</h2>
       <div className={styles.totals}>
@@ -164,6 +172,16 @@ export function MemberDetail({ id }: { id: string }) {
           const done = await run(() => store.review(id, status), status === "APPROVED" ? "Demande acceptée · Ajout au groupe général" : "Demande refusée");
           if (done) setModal(status === "APPROVED" ? "assign" : null);
         }}>{copy(busy ? "Enregistrement…" : "Confirmer la décision")}</Button>
+      </div>
+    </Modal>}
+    {modal === "access" && file.access && <Modal open onClose={() => { if (!busy) setModal(null); }} title={copy("Confirmer le paiement de l’abonnement ?")}>
+      <p><strong>{user.firstName} {user.lastName}</strong> · {dt(file.access.fee)}</p>
+      <div className="row wrap">
+        <Button variant="secondary" disabled={busy} onClick={() => setModal(null)}>{copy("Annuler")}</Button>
+        <Button disabled={busy} onClick={async () => {
+          await run(() => api.request(`/admin/members/${id}/access`, { method: "POST" }), "Paiement enregistré.");
+          setModal(null);
+        }}>{copy(busy ? "Enregistrement…" : "Oui, payé")}</Button>
       </div>
     </Modal>}
     {modal === "ban" && <Modal open onClose={() => { if (!busy) setModal(null); }} title={copy("Bannir et supprimer ce compte ?")}>

@@ -84,6 +84,23 @@ export class PaymentsService {
     return { success: true };
   }
 
+  // Abonnement de 5 DT encaissé par l'admin, sans déclaration de l'élève.
+  async confirmAccess(actor: Actor, userId: string) {
+    await this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id=${userId}::uuid FOR UPDATE`;
+      if (!(await tx.user.findFirst({ where: { id: userId, role: "USER" }, select: { id: true } })))
+        throw new NotFoundException("Membre introuvable.");
+      const { _sum } = await tx.payment.aggregate({ where: { userId, kind: "ACCESS", status: "APPROVED" }, _sum: { amount: true } });
+      const remaining = ACCESS_FEE - (_sum.amount ?? 0);
+      if (remaining <= 0) throw new ConflictException("L’abonnement est déjà payé.");
+      const decision = { decidedAt: new Date(), decidedById: actor.id };
+      // Une déclaration encore en attente est remplacée par cette confirmation.
+      await tx.payment.updateMany({ where: { userId, kind: "ACCESS", status: "PENDING" }, data: { status: "REJECTED", ...decision } });
+      await tx.payment.create({ data: { userId, kind: "ACCESS", amount: remaining, status: "APPROVED", ...decision } });
+    });
+    return { success: true };
+  }
+
   async summary(actor: Actor) {
     const { paid, unpaid, due, prices, total } = await this.ledger(actor.id);
     const access = total("ACCESS", "APPROVED");

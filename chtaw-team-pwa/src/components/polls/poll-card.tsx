@@ -17,7 +17,6 @@ const slotTime = (value: string | number, locale: string) => new Date(value).toL
 export function PollCard({ poll, hideDeleteAction = false, readOnly = false }: { poll: Poll; showResults?: boolean; hideDeleteAction?: boolean; readOnly?: boolean }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [voting, setVoting] = useState(false);
-  const [editing, setEditing] = useState(false);
   const store = useCommunity();
   const { t, locale } = useCopy();
   const actor = store.users.find(user => user.id === store.session?.userId);
@@ -40,26 +39,17 @@ export function PollCard({ poll, hideDeleteAction = false, readOnly = false }: {
   const adminSession =
     poll.type === "SESSION" &&
     store.users.find((u) => u.id === store.session?.userId)?.role !== "USER";
-  const choices = editing ? selected : (mine?.optionIds ?? selected);
-  // Séance : le bouton de confirmation est dans le cadre du dernier horaire choisi.
-  const canConfirm = !readOnly && (!mine || editing) && !closed && !adminSession;
-  const confirmSlot = canConfirm && isSession ? selected.at(-1) : undefined;
-  // Sans horaire choisi, une séance n'affiche le bouton que pour retirer son vote.
-  const confirmButton = canConfirm && (!isSession || !!confirmSlot || editing) && (
-    <Button
-      size="sm"
-      disabled={(!selected.length && !(editing && isSession)) || voting}
-      onClick={() => {
-        setVoting(true);
-        void attempt(async () => {
-          await store.vote(poll.id, selected, editing);
-          setEditing(false);
-        }, "Votre vote a été enregistré").finally(() => setVoting(false));
-      }}
-    >
-      {editing ? t(selected.length ? "Confirmer la modification" : "Retirer mon vote") : t("Confirmer le vote")}
-    </Button>
-  );
+  // Élève : toucher un choix l'envoie tout de suite. Exception : le sondage ordinaire à plusieurs
+  // réponses, dont le vote est définitif, garde son bouton de confirmation.
+  const auto = actor?.role === "USER" && (isSession || poll.singleChoice);
+  const choices = voting ? selected : (mine?.optionIds ?? (auto ? [] : selected));
+  const cast = (ids: string[]) => {
+    setSelected(ids);
+    setVoting(true);
+    void attempt(() => store.vote(poll.id, ids, !!mine), ids.length ? "Votre vote a été enregistré" : "Votre vote a été retiré")
+      .finally(() => setVoting(false));
+  };
+  const toggle = (id: string) => choices.includes(id) ? choices.filter(item => item !== id) : [...choices, id];
   return (
     <article className={`poll-card ${styles.card}${poll.type === "SESSION" ? " session-poll" : ""}`} data-can-view-votes={canView} onClick={event => {
       const target = event.target as Element;
@@ -91,23 +81,18 @@ export function PollCard({ poll, hideDeleteAction = false, readOnly = false }: {
           const { count, percent } = o;
           const slotClosed = isSession && (!o.startsAt || Date.parse(o.startsAt) <= now);
           const full = isSession && o.capacity != null && count >= o.capacity;
-          const option = (
+          return (
             <button
               className={`poll-option ${isSession ? styles.slotOption : styles.option} ${choices.includes(o.id) ? "selected" : ""}`}
               key={o.id}
               aria-label={o.label}
               aria-pressed={choices.includes(o.id)}
               aria-describedby={isSession ? `slot-state-${o.id}` : undefined}
-              disabled={readOnly || (!!mine && !editing) || closed || voting || adminSession || slotClosed || (isSession && !mine?.optionIds.includes(o.id) && (full || o.capacity == null))}
-              onClick={() =>
-                setSelected(
-                  !isSession && poll.singleChoice
-                    ? [o.id]
-                    : selected.includes(o.id)
-                      ? selected.filter((id) => id !== o.id)
-                      : [...selected, o.id],
-                )
-              }
+              disabled={readOnly || (!!mine && !isSession) || closed || voting || adminSession || slotClosed || (isSession && !mine?.optionIds.includes(o.id) && (full || o.capacity == null))}
+              onClick={() => {
+                if (auto) cast(isSession ? toggle(o.id) : [o.id]);
+                else setSelected(poll.singleChoice ? [o.id] : toggle(o.id));
+              }}
             >
               {isSession && o.startsAt ? (
                 // Séance : le jour, l'heure et les places. Rien d'autre.
@@ -129,13 +114,6 @@ export function PollCard({ poll, hideDeleteAction = false, readOnly = false }: {
               </>)}
             </button>
           );
-          if (!isSession) return option;
-          return (
-            <div key={o.id} className={confirmSlot === o.id ? styles.frame : styles.unframed}>
-              {option}
-              {confirmSlot === o.id && confirmButton}
-            </div>
-          );
         })}
       </div>
       {!isSession && <p className={styles.caption}>{t(stats.participantCount ? "Les pourcentages représentent la part des participants, pas le taux de remplissage." : "Aucun vote pour le moment.")}</p>}
@@ -146,17 +124,9 @@ export function PollCard({ poll, hideDeleteAction = false, readOnly = false }: {
           {!isSession && !poll.singleChoice && <> · {t("{count} réponses sélectionnées", {count: stats.responseCount})}</>}
         </span>
         {canView && <Button size="sm" variant="secondary" onClick={event => {event.stopPropagation();setResultsOpen(true);}}><Users size={15}/>{t("Voir les votes")}</Button>}
-        {!readOnly && mine && poll.type === "SESSION" && !closed && !editing && !adminSession && (
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              setSelected(mine.optionIds);
-              setEditing(true);
-            }}
-          >{t("Modifier mon vote")}</Button>
+        {!readOnly && !mine && !closed && !isSession && !auto && (
+          <Button size="sm" disabled={!selected.length || voting} onClick={() => cast(selected)}>{t("Confirmer le vote")}</Button>
         )}
-        {!confirmSlot && confirmButton}
       </div>
       {mine && poll.type === "SESSION" && (
         <p className="tiny">

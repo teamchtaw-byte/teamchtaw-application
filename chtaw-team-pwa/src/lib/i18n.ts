@@ -408,6 +408,7 @@ export const english = {
   "Votre vote a été enregistré": "Your vote has been recorded",
   "Confirmer la modification": "Confirm changes",
   "Confirmer le vote": "Confirm vote",
+  "Votre vote a été retiré": "Your vote has been removed",
   "Voir les vues": "See views", "Vues du message": "Message views", "Vu par": "Seen by", "Pas encore vu": "Not seen yet",
   "Vos horaires :": "Your time slots:",
   "UN NOUVEAU DÉPART": "A FRESH START",

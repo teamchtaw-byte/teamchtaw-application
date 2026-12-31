@@ -96,6 +96,15 @@ describe("QR propres à chaque séance", () => {
     expect((await detail(session.optionId)).codes).toBeNull();
   });
 
+  it("laisse l'admin seul confirmer l'abonnement de 5 DT", async () => {
+    const url = `/api/v1/admin/members/${walkInId}/access`;
+    await api().post(url).set(auth(walkIn)).expect(403);
+    await api().post(url).set(auth()).expect(201);
+    expect((await api().get(`/api/v1/admin/members/${walkInId}`).set(auth()).expect(200)).body.access).toEqual({ fee: 5000, paid: true });
+    expect((await api().get("/api/v1/payments/me").set(auth(walkIn)).expect(200)).body.access.paid).toBe(true);
+    await api().post(url).set(auth()).expect(409);
+  });
+
   it("liste les séances du jour et l'historique, réservés à l'admin", async () => {
     const session = await create(false);
     await db.pollOption.update({ where: { id: session.optionId }, data: { startsAt: new Date() } });

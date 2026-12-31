@@ -38,3 +38,6 @@
 .amount label span:first-child { flex: 1; }
 .amount label input { width: 80px; height: 30px; min-height: 0; margin: 0 !important; padding: 0 !important; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--primary); font-size: 18px; font-weight: 700; text-align: right; }
 .amount button { flex-shrink: 0; display: grid; place-items: center; width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--primary); color: #fff; }
+
+.access { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+.access h2 { margin:0; }

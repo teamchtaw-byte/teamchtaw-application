@@ -178,6 +178,10 @@ sur|of
 Accepter cette demande ?|Approve this request?
 Refuser cette demande ?|Reject this request?
 Confirmer la décision|Confirm decision
+Abonnement à l’application|App subscription
+Confirmer le paiement|Confirm payment
+Confirmer le paiement de l’abonnement ?|Confirm the subscription payment?
+Oui, payé|Yes, paid
 Cette décision est définitive dans le parcours actuel.|This decision is final in the current workflow.
 Demande acceptée · Ajout au groupe général|Request approved · Added to the general group
 Demande refusée|Request rejected

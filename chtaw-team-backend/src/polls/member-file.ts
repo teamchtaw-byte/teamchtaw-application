@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Injectable, NotFoundException, Param, ParseUUIDPipe, Put } from "@nestjs/common";
+import { Body, Controller, Get, Injectable, NotFoundException, Param, ParseUUIDPipe, Post, Put } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { IsBoolean, IsInt, IsOptional, Max, Min } from "class-validator";
 import { Admin, CurrentUser } from "../auth/security";
@@ -6,6 +6,7 @@ import { Actor } from "../common/access";
 import { accountSelect } from "../common/presenters";
 import { PrismaService } from "../prisma/prisma.module";
 import { PaymentsService } from "./payments";
+import { ACCESS_FEE } from "./payment.rules";
 
 export class SettlementDto {
   @IsOptional() @IsBoolean() paid?: boolean;
@@ -58,7 +59,8 @@ export class MemberFileService {
         }];
       });
     }).sort((a, b) => (b.startsAt?.getTime() ?? 0) - (a.startsAt?.getTime() ?? 0));
-    return { user, sessions, totals: { paid: ledger.paid, unpaid: ledger.unpaid, due: ledger.due, received: ledger.received + ledger.credit, credit: ledger.credit } };
+    const access = { fee: ACCESS_FEE, paid: ledger.total("ACCESS", "APPROVED") >= ACCESS_FEE };
+    return { user, access, sessions, totals: { paid: ledger.paid, unpaid: ledger.unpaid, due: ledger.due, received: ledger.received + ledger.credit, credit: ledger.credit } };
   }
 }
 
@@ -69,6 +71,9 @@ export class MemberFileService {
 export class MemberFileController {
   constructor(private members: MemberFileService, private payments: PaymentsService) {}
   @Get(":id") file(@Param("id", ParseUUIDPipe) id: string) { return this.members.file(id); }
+  @Post(":id/access") access(@CurrentUser() actor: Actor, @Param("id", ParseUUIDPipe) id: string) {
+    return this.payments.confirmAccess(actor, id);
+  }
   @Put(":id/sessions/:optionId/payment") settle(
     @CurrentUser() actor: Actor, @Param("id", ParseUUIDPipe) id: string,
     @Param("optionId", ParseUUIDPipe) optionId: string, @Body() dto: SettlementDto,

@@ -43,7 +43,8 @@ it.each(["ADMIN", "COLLABORATOR", "USER"] as const)("allows %s to vote in an ord
   useCommunity.setState({ users: [{ ...actor, role }] });
   render(<PollCard poll={{ ...poll, type: "ORDINARY" }} />);
   fireEvent.click(screen.getByRole("button", { name: "Option 1" }));
-  fireEvent.click(screen.getByRole("button", { name: "Confirmer le vote" }));
+  // L'élève n'a rien à confirmer ; les organisateurs gardent le bouton.
+  if (role !== "USER") fireEvent.click(screen.getByRole("button", { name: "Confirmer le vote" }));
   await waitFor(() => expect(useCommunity.getState().vote).toHaveBeenCalledWith(poll.id, ["one"], false));
 });
 
@@ -51,7 +52,6 @@ it("keeps session voting available to clients", async () => {
   useCommunity.setState({ users: [{ ...actor, role: "USER" }] });
   render(<PollCard poll={poll} />);
   fireEvent.click(screen.getByRole("button", { name: "Option 1" }));
-  fireEvent.click(screen.getByRole("button", { name: "Confirmer le vote" }));
   await waitFor(() => expect(useCommunity.getState().vote).toHaveBeenCalledWith(poll.id, ["one"], false));
 });
 
