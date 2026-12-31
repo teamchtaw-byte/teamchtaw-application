@@ -3,7 +3,7 @@ export const dt = (millimes: number) => `${(millimes / 1000).toLocaleString("fr-
 export const toMillimes = (value: string) => Math.round(Number(value.replace(",", ".")) * 1000);
 export type PaymentScan = PaymentSummary & {
   presence: { session: string; startsAt: string } | null;
-  unpaid: { optionId: string; title: string; date: string; amount: number }[];
+  session: { optionId: string; title: string; date: string; price: number | null; due: number; paid: boolean; pending: number };
 };
 export type PaymentSummary = {
   sessions: { paid: number; unpaid: number; due: number; pending: number; price: number | null };

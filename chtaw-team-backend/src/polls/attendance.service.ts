@@ -174,7 +174,8 @@ export class AttendanceService {
         if (!structureChanged) for (const option of poll.options) {
           const capacity = dto.capacities![option.position]!;
           const count = await tx.pollVoteOption.count({ where: { optionId: option.id, pollId: id } });
-          if (capacity < count) throw new ConflictException("La capacité ne peut pas être inférieure au nombre d’inscrits.");
+          // Un scan peut dépasser la capacité : on ne bloque que sa réduction.
+          if (capacity !== option.capacity && capacity < count) throw new ConflictException("La capacité ne peut pas être inférieure au nombre d’inscrits.");
           await tx.pollOption.update({ where: { id: option.id }, data: { capacity, ...(dto.rooms ? { room: dto.rooms[option.position] || null } : {}) } });
         }
         // Take student locks before cancelling, then recompute within the same transaction.

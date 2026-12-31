@@ -15,11 +15,3 @@
 .camera { width: min(360px, 100%); aspect-ratio: 1; object-fit: cover; border-radius: 18px; background: #000; }
 .stat strong { font-size: 17px; line-height: 24px; white-space: nowrap; }
 .present { width: 100%; margin: 0; padding: 12px 14px; border-radius: 14px; background: #15803d1f; color: #15803d; text-align: center; }
-.sessions { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; width: 100%; }
-.sessions button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); text-align: left; }
-.sessions button[aria-pressed="true"] { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
-.sessions button > span:nth-child(2) { flex: 1; min-width: 0; display: grid; overflow-wrap: anywhere; }
-.sessions small { color: var(--muted); }
-.sessions b { flex-shrink: 0; }
-.tick { display: grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; border: 2px solid var(--line); border-radius: 50%; font-size: 13px; font-weight: 800; }
-.sessions button[aria-pressed="true"] .tick { border-color: var(--primary); background: var(--primary); color: #fff; }

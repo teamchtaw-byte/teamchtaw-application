@@ -3,47 +3,30 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/services/api-client";
 import { usersService } from "@/services/users.service";
-import { attendanceService, type AttendanceSession, type Roster } from "@/services/attendance.service";
+import { sessionCounts, type SessionRow } from "./session-board";
 import { useCommunity } from "@/stores/community";
-import { Avatar, attempt } from "@/components/shared";
+import { attempt } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { dt } from "@/lib/money";
 import type { User } from "@/types";
 import styles from "./admin-home.module.css";
 
-type Payment = { id: string; student: string; kind: "SESSION" | "ACCESS"; amount: number; createdAt: string };
+type Payment = { id: string; student: string; kind: "SESSION" | "ACCESS"; amount: number; createdAt: string; session: string | null };
 type Scan = { id: string; userId: string; optionId: string; student: string; session: string; group: string; scannedAt: string };
-type Current = { session: AttendanceSession; roster: Roster; slot: Roster["slots"][number]; ongoing: boolean };
-type Data = { joins: User[]; joinCount: number; payments: Payment[]; scans: Scan[]; current: Current | null };
+type Data = { joins: User[]; joinCount: number; payments: Payment[]; scans: Scan[]; today: SessionRow[] };
 
 const time = (value: string) => new Date(value).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const post = (path: string, status: string) => api.request(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) });
-const marks = { PRESENT: "Présent", ABSENT: "Absent", NON_VERIFIE: "Non vérifié" } as const;
-
-// La séance en cours, sinon la prochaine, avec la liste des élèves de son créneau.
-async function currentSession(): Promise<Current | null> {
-  for (const phase of ["ONGOING", "UPCOMING"]) {
-    const { items } = await attendanceService.sessions({ phase, limit: "50" });
-    const start = (item: AttendanceSession) => Math.min(...item.options.map(option => option.startsAt ? Date.parse(option.startsAt) : Infinity));
-    const session = [...items].sort((a, b) => start(a) - start(b))[0];
-    if (!session) continue;
-    const roster = await attendanceService.roster(session.id);
-    const slots = [...roster.slots].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
-    // Le dernier créneau déjà commencé, ou le premier à venir.
-    const slot = slots.filter(item => Date.parse(item.startsAt) <= Date.now()).pop() ?? slots[0];
-    if (slot) return { session, roster, slot, ongoing: phase === "ONGOING" };
-  }
-  return null;
-}
+const hour = (value: string) => new Date(value).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
 async function loadHome(): Promise<Data> {
-  const [members, payments, presence, current] = await Promise.all([
+  const [members, payments, presence, today] = await Promise.all([
     usersService.members("page=1&order=recent&status=PENDING"),
     api.request<{ pending: Payment[] }>("/admin/payments"),
     api.request<{ pending: Scan[] }>("/admin/presence"),
-    currentSession(),
+    api.request<{ items: SessionRow[] }>("/admin/sessions/today"),
   ]);
-  return { joins: members.items, joinCount: members.counts.PENDING, payments: payments.pending, scans: presence.pending, current };
+  return { joins: members.items, joinCount: members.counts.PENDING, payments: payments.pending, scans: presence.pending, today: today.items };
 }
 
 export function AdminHome() {
@@ -73,9 +56,7 @@ export function AdminHome() {
   </span>;
 
   if (!data) return <div className="account-page"><h1>Accueil</h1><p role="status" className="muted">{failed ? "Actualisation impossible." : "Chargement…"}</p>{failed && <Button variant="secondary" onClick={() => void load()}>Réessayer</Button>}</div>;
-  const { joins, joinCount, payments, scans, current } = data;
-  const students = current ? current.slot.students.filter(student => !current.roster.mandatoryAttendance || student.voted) : [];
-  const present = students.filter(student => student.attendance === "PRESENT").length;
+  const { joins, joinCount, payments, scans, today } = data;
 
   // La carte qui a reçu la demande la plus récente passe en haut ; les cartes vides restent en dessous.
   const latest = (dates: string[]) => Math.max(0, ...dates.map(date => Date.parse(date) || 0));
@@ -92,7 +73,7 @@ export function AdminHome() {
         () => { if (window.confirm(`Refuser la demande de ${user.firstName} ${user.lastName} ?`)) void act(user.id, () => review(user.id, "REJECTED"), "Demande refusée."); })}
     </div>)) },
     { count: payments.length, at: latest(payments.map(payment => payment.createdAt)), card: box("Paiements à confirmer", payments.length, "/admin/payments", payments.slice(0, 5).map(payment => <div key={payment.id} className={styles.row}>
-      <span><strong>{payment.student}</strong><small>{payment.kind === "ACCESS" ? "Abonnement" : "Séances"} · {dt(payment.amount)}</small></span>
+      <span><strong>{payment.student}</strong><small>{payment.kind === "ACCESS" ? "Abonnement" : payment.session ?? "Séances"} · {dt(payment.amount)}</small></span>
       {buttons(payment.id, "Reçu",
         () => void act(payment.id, () => post(`/admin/payments/${payment.id}`, "APPROVED"), "Paiement validé."),
         () => void act(payment.id, () => post(`/admin/payments/${payment.id}`, "REJECTED"), "Paiement refusé."))}
@@ -108,20 +89,14 @@ export function AdminHome() {
   return <div className={`account-page ${styles.page}`}>
     <h1>Accueil</h1>
     {failed && <p role="alert" className="small muted">Actualisation impossible, les données affichées peuvent être anciennes.</p>}
-    {requests.map(request => request.card)}
-    <section className={styles.card} aria-label="Séance">
-      {current ? <>
-        <header><h2>{current.ongoing ? "Séance en cours" : "Prochaine séance"}</h2><Link href={`/admin/attendance/${current.session.id}?slot=${current.slot.id}`}>Pointage</Link></header>
-        <p className={styles.session}><strong>{current.session.question}</strong><small>{current.session.group.name} · {time(current.slot.startsAt)}</small><small>{students.length} élève{students.length > 1 ? "s" : ""} · {present} présent{present > 1 ? "s" : ""}</small></p>
-        {students.map(student => <div key={student.user.id} className={styles.student}>
-          <Avatar user={student.user} />
-          <strong>{student.user.firstName} {student.user.lastName}</strong>
-          <span data-mark={scans.some(scan => scan.userId === student.user.id && scan.optionId === current.slot.id) && student.attendance === "NON_VERIFIE" ? "SCAN" : student.attendance}>
-            {scans.some(scan => scan.userId === student.user.id && scan.optionId === current.slot.id) && student.attendance === "NON_VERIFIE" ? "A scanné" : marks[student.attendance]}
-          </span>
-        </div>)}
-        {!students.length && <p className={styles.empty}>Aucun élève inscrit pour le moment.</p>}
-      </> : <><header><h2>Séance</h2></header><p className={styles.empty}>Aucune séance en cours ou à venir.</p></>}
+    <section className={styles.card} aria-label="Séances du jour">
+      <header><h2>Séances du jour</h2><span className={today.length ? styles.count : styles.zero}>{today.length}</span><Link href="/admin/sessions">Historique</Link></header>
+      {!today.length && <p className={styles.empty}>Aucune séance aujourd’hui.</p>}
+      {today.map(row => <div key={row.optionId} className={styles.row}>
+        <span><strong>{row.title}</strong><small>{hour(row.startsAt!)} · {row.group}{row.room ? ` · ${row.room}` : ""}</small><small>{sessionCounts(row)}</small></span>
+        <span className={styles.actions}><Link className="btn btn-secondary" href={`/admin/sessions/${row.optionId}`}>Voir plus (QR)</Link></span>
+      </div>)}
     </section>
+    {requests.map(request => request.card)}
   </div>;
 }

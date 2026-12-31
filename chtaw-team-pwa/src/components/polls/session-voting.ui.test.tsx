@@ -22,6 +22,8 @@ it("lets a student pick several slots of the same session", async () => {
   fireEvent.click(screen.getByRole("button", { name: "a" }));
   fireEvent.click(screen.getByRole("button", { name: "b" }));
   expect(screen.getByRole("button", { name: "a" }).getAttribute("aria-pressed")).toBe("true");
+  // Un seul bouton, dans le cadre du dernier horaire choisi.
+  expect(screen.getByRole("button", { name: "Confirmer le vote" }).parentElement).toBe(screen.getByRole("button", { name: "b" }).parentElement);
   fireEvent.click(screen.getByRole("button", { name: "Confirmer le vote" }));
   await waitFor(() => expect(useCommunity.getState().vote).toHaveBeenCalledWith("poll", ["a", "b"], false));
   expect(screen.getAllByText(/1 places disponibles/)).toHaveLength(2);

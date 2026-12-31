@@ -46,3 +46,10 @@ it("laisse un versement postérieur régler une séance marquée non payée", ()
   expect(allocate(sessions, prices, [{ amount: 10_000, at: new Date("2026-02-03") }])).toMatchObject({ paid: 0, due: 10_000, credit: 10_000 });
   expect(allocate(sessions, prices, [{ amount: 10_000, at: new Date("2026-02-06") }])).toMatchObject({ paid: 1, due: 0, credit: 0 });
 });
+
+it("règle d'abord la séance dont le QR a été scanné, le surplus va aux plus anciennes", () => {
+  const prices = [{ amount: 10_000, validFrom: new Date("2026-01-01") }];
+  const sessions = [{ optionId: "a", date: new Date("2026-02-01") }, { optionId: "b", date: new Date("2026-02-02") }];
+  expect(allocate(sessions, prices, [{ amount: 10_000, optionId: "b" }]).items.map((item) => item.paid)).toEqual([false, true]);
+  expect(allocate(sessions, prices, [{ amount: 14_000, optionId: "b" }]).items.map((item) => item.received)).toEqual([4_000, 10_000]);
+});

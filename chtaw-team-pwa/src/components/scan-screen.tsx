@@ -57,7 +57,7 @@ export function ScanScreen() {
   return <main className={styles.scan}>
     <BrandLogo />
     <h1>{code ? "Présence" : "Scanner"}</h1>
-    {code === "" ? <><p>Visez le QR de l’entrée (présence) ou celui de l’admin (paiement).</p>{signedIn ? <QrCamera onRead={read} /> : <Link className="btn btn-primary" href="/login">Se connecter</Link>}</>
+    {code === "" ? <><p>Visez le QR de présence ou de paiement de votre séance.</p>{signedIn ? <QrCamera onRead={read} /> : <Link className="btn btn-primary" href="/login">Se connecter</Link>}</>
       : !signedIn ? <><p>Connectez-vous pour enregistrer votre présence.</p><Link className="btn btn-primary" href="/login">Se connecter</Link></>
       : result || failure ? <div role="status" className={styles.result}>
           <Icon size={56} aria-hidden="true" />

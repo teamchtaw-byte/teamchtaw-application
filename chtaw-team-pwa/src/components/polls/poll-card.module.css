@@ -35,3 +35,9 @@
 .when span { font-size: 13px; color: var(--muted); }
 .slot b { grid-column: 2; margin-top: 2px; font-size: 12px; font-weight: 650; color: var(--muted); }
 .slot b[data-open="true"] { color: var(--primary); }
+
+/* L'horaire choisi et son bouton de confirmation partagent le même cadre. */
+.unframed { display:contents; }
+.frame { display:grid; gap:4px; padding-bottom:12px; border:2px solid #7c3aed; border-radius:16px; }
+.frame > :global(.poll-option) { border:0 !important; box-shadow:none !important; background:transparent !important; }
+.frame > :global(.poll-option) + button { margin:0 12px; }

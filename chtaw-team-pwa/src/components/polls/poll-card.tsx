@@ -41,6 +41,25 @@ export function PollCard({ poll, hideDeleteAction = false, readOnly = false }: {
     poll.type === "SESSION" &&
     store.users.find((u) => u.id === store.session?.userId)?.role !== "USER";
   const choices = editing ? selected : (mine?.optionIds ?? selected);
+  // Séance : le bouton de confirmation est dans le cadre du dernier horaire choisi.
+  const canConfirm = !readOnly && (!mine || editing) && !closed && !adminSession;
+  const confirmSlot = canConfirm && isSession ? selected.at(-1) : undefined;
+  // Sans horaire choisi, une séance n'affiche le bouton que pour retirer son vote.
+  const confirmButton = canConfirm && (!isSession || !!confirmSlot || editing) && (
+    <Button
+      size="sm"
+      disabled={(!selected.length && !(editing && isSession)) || voting}
+      onClick={() => {
+        setVoting(true);
+        void attempt(async () => {
+          await store.vote(poll.id, selected, editing);
+          setEditing(false);
+        }, "Votre vote a été enregistré").finally(() => setVoting(false));
+      }}
+    >
+      {editing ? t(selected.length ? "Confirmer la modification" : "Retirer mon vote") : t("Confirmer le vote")}
+    </Button>
+  );
   return (
     <article className={`poll-card ${styles.card}${poll.type === "SESSION" ? " session-poll" : ""}`} data-can-view-votes={canView} onClick={event => {
       const target = event.target as Element;
@@ -72,7 +91,7 @@ export function PollCard({ poll, hideDeleteAction = false, readOnly = false }: {
           const { count, percent } = o;
           const slotClosed = isSession && (!o.startsAt || Date.parse(o.startsAt) <= now);
           const full = isSession && o.capacity != null && count >= o.capacity;
-          return (
+          const option = (
             <button
               className={`poll-option ${isSession ? styles.slotOption : styles.option} ${choices.includes(o.id) ? "selected" : ""}`}
               key={o.id}
@@ -110,6 +129,13 @@ export function PollCard({ poll, hideDeleteAction = false, readOnly = false }: {
               </>)}
             </button>
           );
+          if (!isSession) return option;
+          return (
+            <div key={o.id} className={confirmSlot === o.id ? styles.frame : styles.unframed}>
+              {option}
+              {confirmSlot === o.id && confirmButton}
+            </div>
+          );
         })}
       </div>
       {!isSession && <p className={styles.caption}>{t(stats.participantCount ? "Les pourcentages représentent la part des participants, pas le taux de remplissage." : "Aucun vote pour le moment.")}</p>}
@@ -130,21 +156,7 @@ export function PollCard({ poll, hideDeleteAction = false, readOnly = false }: {
             }}
           >{t("Modifier mon vote")}</Button>
         )}
-        {!readOnly && (!mine || editing) && !closed && !adminSession && (
-          <Button
-            size="sm"
-            disabled={(!selected.length && !(editing && isSession)) || voting}
-            onClick={() => {
-              setVoting(true);
-              void attempt(async () => {
-                await store.vote(poll.id, selected, editing);
-                setEditing(false);
-              }, "Votre vote a été enregistré").finally(() => setVoting(false));
-            }}
-          >
-            {editing ? t(selected.length ? "Confirmer la modification" : "Retirer mon vote") : t("Confirmer le vote")}
-          </Button>
-        )}
+        {!confirmSlot && confirmButton}
       </div>
       {mine && poll.type === "SESSION" && (
         <p className="tiny">

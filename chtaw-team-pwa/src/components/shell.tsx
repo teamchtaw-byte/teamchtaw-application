@@ -15,6 +15,7 @@ import {
   Mail,
   House,
   QrCode,
+  Banknote,
   ScanLine,
 } from "lucide-react";
 import { useCommunity } from "@/stores/community";
@@ -62,8 +63,9 @@ export function Shell({ children, admin = false, organizer = false }: { children
           { href: "/admin/groups", label: t("Groupes"), Icon: Layers },
           { href: "/admin/establishments", label: t("Établissements"), Icon: School },
           { href: "/admin/contact", label: t("Demandes de contact"), Icon: Mail },
-          { href: "/admin/presence", label: t("QR présence"), Icon: QrCode },
-          { href: "/admin/payments", label: t("QR paiement"), Icon: QrCode },
+          { href: "/admin/sessions", label: t("Séances et QR"), Icon: QrCode },
+          { href: "/admin/presence", label: t("Présences à confirmer"), Icon: ClipboardCheck },
+          { href: "/admin/payments", label: t("Paiements"), Icon: Banknote },
         ] : [
           { href: "/app", label: t("Conversations"), Icon: MessageCircle },
           { href: "/collaborator", label: t("Mon calendrier"), Icon: CalendarDays },

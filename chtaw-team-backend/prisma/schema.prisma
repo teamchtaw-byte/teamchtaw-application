@@ -383,6 +383,7 @@ model PollOption {
   selections PollVoteOption[]
   presenceScans PresenceScan[]
   settlements   SessionSettlement[]
+  payments      Payment[]
 
   @@unique([pollId, label])
   @@unique([id, pollId])
@@ -432,6 +433,8 @@ model PollVoteOption {
   option     PollOption       @relation(fields: [optionId, pollId], references: [id, pollId], onDelete: Cascade)
   attendance AttendanceStatus @default(NON_VERIFIE)
   version    Int              @default(0)
+  // Ajouté par un scan de QR : l'élève n'avait pas voté pour cet horaire.
+  addedByScan Boolean         @default(false)
   edits      AttendanceEdit[]
 
   @@id([voteId, optionId])
@@ -685,9 +688,13 @@ model Payment {
   decidedAt   DateTime?
   decidedById String?       @db.Uuid
   decidedBy   User?         @relation("PaymentDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  // Séance dont le QR a été scanné ; vide pour l'abonnement et les anciens paiements.
+  optionId    String?       @db.Uuid
+  option      PollOption?   @relation(fields: [optionId], references: [id], onDelete: SetNull)
 
   @@index([userId, status])
   @@index([status, createdAt])
+  @@index([optionId])
 }
 
 // Historique du prix : un changement ne modifie pas ce qui est dû pour les séances passées.

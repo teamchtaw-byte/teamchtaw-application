@@ -9,34 +9,46 @@ export function priceAt(prices: { amount: number; validFrom: Date }[], date: Dat
 
 type Price = { amount: number; validFrom: Date };
 // settled : choix de l'admin pour cette séance ; absent, les sommes versées décident.
-export type Billable = { date: Date; settled?: boolean; amount?: number | null; decidedAt?: Date };
+export type Billable = { optionId?: string; date: Date; settled?: boolean; amount?: number | null; decidedAt?: Date };
 // Versement approuvé ; sans date, il ne règle pas les séances marquées « non payées » par l'admin.
-export type Money = { amount: number; at?: Date };
+// optionId : versement fait avec le QR de cette séance, qu'il règle en priorité.
+export type Money = { amount: number; at?: Date; optionId?: string };
 
 // Les sommes versées règlent les séances de la plus ancienne à la plus récente.
 export function allocate<T extends Billable>(sessions: T[], prices: Price[], money: number | Money[]) {
   const wallet = typeof money === "number" ? [{ amount: money } as Money] : money.map((part) => ({ ...part }));
-  const take = (wanted: number, after?: Date) => {
+  const take = (wanted: number, after?: Date, target?: string) => {
     let taken = 0;
     for (const part of wallet) {
       if (after && !(part.at && part.at > after)) continue;
+      if (target && part.optionId !== target) continue;
       const used = Math.min(part.amount, wanted - taken);
       part.amount -= used;
       taken += used;
     }
     return taken;
   };
-  const items = [...sessions].sort((a, b) => a.date.getTime() - b.date.getTime()).map((session) => {
+  const sorted = [...sessions].sort((a, b) => a.date.getTime() - b.date.getTime());
+  // D'abord, chaque versement va à la séance dont le QR a été scanné ; le surplus reste disponible.
+  const reserved = sorted.map((session) => {
     const price = priceAt(prices, session.date);
+    if (price === null || !session.optionId || session.settled === true) return 0;
+    if (session.settled === false)
+      return session.decidedAt ? take(Math.max(0, price - (session.amount ?? 0)), session.decidedAt, session.optionId) : 0;
+    return take(price, undefined, session.optionId);
+  });
+  const items = sorted.map((session, index) => {
+    const price = priceAt(prices, session.date);
+    const own = reserved[index]!;
     if (session.settled === true) return { ...session, paid: true, received: session.amount ?? price ?? 0, owed: 0 };
     if (session.settled === false) {
-      const before = session.amount ?? 0;
+      const before = (session.amount ?? 0) + own;
       const received = before + (price === null || !session.decidedAt ? 0 : take(Math.max(0, price - before), session.decidedAt));
       return { ...session, paid: price !== null && received >= price, received, owed: Math.max(0, (price ?? 0) - received) };
     }
     if (price === null) return { ...session, paid: false, received: 0, owed: 0 };
     // Payée seulement en entier ; sinon le reliquat reste affecté à cette séance.
-    const received = take(price);
+    const received = own + take(price - own);
     return { ...session, paid: received >= price, received, owed: price - received };
   });
   const paid = items.filter((item) => item.paid).length;
