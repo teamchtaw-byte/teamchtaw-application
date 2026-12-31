@@ -42,6 +42,8 @@ import { MessageText } from "./message-text";
 import { useConversationScroll } from "@/hooks/use-conversation-scroll";
 import scrollStyles from "./chat-scroll.module.css";
 import { canDeleteMessage } from "@/features/message-permissions";
+import { api } from "@/services/api-client";
+import { MessageViews } from "./message-views";
 export function ChatScreen({ groupId, focusMessage, focusPoll }: { groupId?: string; focusMessage?: string; focusPoll?: string }) {
   const store = useCommunity();
   const { t, locale, error } = useCopy();
@@ -87,6 +89,18 @@ export function ChatScreen({ groupId, focusMessage, focusPoll }: { groupId?: str
         .then(result => useNotifications.getState().read(id, new Date().toISOString(), result.unreadCount))
         .catch(() => {});
   }, [unreadHere]);
+  // Signale au serveur que ce membre a la conversation sous les yeux (ouverture, nouveau message, retour sur l'application).
+  const seenGroup = user && user.role !== "ADMIN" && group && history?.loaded ? group.id : undefined;
+  const lastMessage = messages.at(-1)?.id;
+  useEffect(() => {
+    if (!seenGroup) return;
+    const mark = () => {
+      if (document.visibilityState === "visible") void Promise.resolve(api.request(`/groups/${seenGroup}/messages/seen`, { method: "POST" })).catch(() => {});
+    };
+    mark();
+    document.addEventListener("visibilitychange", mark);
+    return () => document.removeEventListener("visibilitychange", mark);
+  }, [seenGroup, lastMessage]);
   const targetMessage = messages.find((message) => message.id === focusMessage || (!!focusPoll && message.pollId === focusPoll))?.id;
   const { viewport: chatViewportRef, content: chatContentRef, unread: unreadCount, latest: showLatest, older: loadOlderMessages } = useConversationScroll({ groupId: group?.id, ownerId: user?.principalAdminId ?? user?.id, messages,
     loaded: history?.loaded ?? false, loading: history?.loading ?? false, hasOlder: Boolean(history?.nextCursor),
@@ -345,6 +359,7 @@ export function ChatScreen({ groupId, focusMessage, focusPoll }: { groupId?: str
                         })}
                         {mine && <span> ✓✓</span>}
                       </time>
+                      {user.role === "ADMIN" && <MessageViews groupId={group.id} messageId={m.id} />}
                       <DeleteContent message={m} poll={user.role === "ADMIN" ? poll : undefined} menuOpen={messageMenu === m.id} onMenuOpenChange={(open) => setMessageMenu(open ? m.id : null)} />
                       </div>
                     </div>

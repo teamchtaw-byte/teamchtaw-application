@@ -2,11 +2,24 @@ import { Controller, Get, Injectable, NotFoundException, Param, ParseUUIDPipe, Q
 import { ConfigService } from "@nestjs/config";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
 import { Prisma } from "@prisma/client";
+import { IsOptional, Matches } from "class-validator";
 import { Admin } from "../auth/security";
 import { PageDto } from "../common/query.dto";
 import { PrismaService } from "../prisma/prisma.module";
 import { PaymentsService } from "./payments";
 import { slotCode } from "./presence.rules";
+
+export class SessionHistoryDto extends PageDto {
+  @IsOptional()
+  @Matches(/^[1-9]\d{3}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/)
+  date?: string;
+}
+
+// Une journée à l'heure de Tunis (UTC+1, sans heure d'été).
+function tunisDay(date: string) {
+  const start = new Date(`${date}T00:00:00+01:00`);
+  return { gte: start, lt: new Date(start.getTime() + 86400000) };
+}
 
 const select = {
   id: true, label: true, startsAt: true, room: true,
@@ -57,9 +70,9 @@ export class SessionBoardService {
     return { items: slots.filter((slot) => day.format(slot.startsAt!) === day.format(now)).map(present) };
   }
 
-  async history(query: PageDto) {
+  async history(query: SessionHistoryDto) {
     const slots = await this.db.pollOption.findMany({
-      where: { poll: { type: "SESSION" } },
+      where: { poll: { type: "SESSION" }, ...(query.date ? { startsAt: tunisDay(query.date) } : {}) },
       select, orderBy: [{ startsAt: { sort: "desc", nulls: "last" } }, { id: "asc" }],
       take: query.limit + 1,
       ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
@@ -113,6 +126,6 @@ export class SessionBoardService {
 export class SessionBoardController {
   constructor(private board: SessionBoardService) {}
   @Get("today") today() { return this.board.today(); }
-  @Get() history(@Query() query: PageDto) { return this.board.history(query); }
+  @Get() history(@Query() query: SessionHistoryDto) { return this.board.history(query); }
   @Get(":optionId") detail(@Param("optionId", ParseUUIDPipe) optionId: string) { return this.board.detail(optionId); }
 }

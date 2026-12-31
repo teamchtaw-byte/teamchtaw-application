@@ -105,5 +105,11 @@ describe("QR propres à chaque séance", () => {
     expect(history.items).toHaveLength(2);
     expect(history.nextCursor).toBeTruthy();
     await api().get("/api/v1/admin/sessions").set(auth(voter)).expect(403);
+    // Filtre par date : la journée de Tunis, de minuit à minuit.
+    await db.pollOption.update({ where: { id: session.optionId }, data: { startsAt: new Date("2030-03-09T23:30:00Z"), endsAt: new Date("2030-03-10T00:30:00Z") } });
+    const on = async (date: string) => (await api().get(`/api/v1/admin/sessions?date=${date}`).set(auth()).expect(200)).body.items.map((item: { optionId: string }) => item.optionId);
+    expect(await on("2030-03-10")).toEqual([session.optionId]);
+    expect(await on("2030-03-09")).toEqual([]);
+    await api().get("/api/v1/admin/sessions?date=hier").set(auth()).expect(400);
   });
 });

@@ -22,7 +22,7 @@ import { AccessService, Actor, administrationOwner } from "../common/access";
 import { DomainEvents } from "../common/events";
 import { presentMessage, messageInclude } from "../common/presenters";
 import { PageDto } from "../common/query.dto";
-import { CurrentUser } from "../auth/security";
+import { Admin, CurrentUser } from "../auth/security";
 import { MediaCleanupService, ThumbnailsModule } from "../uploads/thumbnails.module";
 export class SendMessageDto {
   @ApiProperty({ maxLength: 4000 })
@@ -74,6 +74,34 @@ export class MessagesService {
       };
     });
   }
+  // Les lectures de l'admin ne sont pas enregistrées : la liste sert à voir les membres.
+  async seen(actor: Actor, groupId: string) {
+    await this.db.$transaction(async (tx) => {
+      await this.access.group(tx, actor, groupId);
+      if (actor.role === "ADMIN") return;
+      await tx.groupView.upsert({
+        where: { groupId_userId: { groupId, userId: actor.id } },
+        create: { groupId, userId: actor.id },
+        update: { seenAt: new Date() },
+      });
+    });
+    return { success: true };
+  }
+  views(actor: Actor, groupId: string, id: string) {
+    return this.db.$transaction(async (tx) => {
+      await this.access.group(tx, actor, groupId);
+      const message = await tx.message.findFirst({ where: { id, groupId }, select: { authorId: true, createdAt: true } });
+      if (!message) throw new NotFoundException("Message introuvable.");
+      const members = await tx.user.findMany({
+        where: { id: { not: message.authorId }, role: { not: "ADMIN" }, status: "APPROVED", disabledAt: null, memberships: { some: { groupId } } },
+        select: { id: true, firstName: true, lastName: true, groupViews: { where: { groupId }, select: { seenAt: true } } },
+        orderBy: [{ firstName: "asc" }, { lastName: "asc" }, { id: "asc" }],
+      });
+      const rows = members.map(({ groupViews, ...member }) => ({ ...member, seen: !!groupViews[0] && groupViews[0].seenAt >= message.createdAt }));
+      const list = (seen: boolean) => rows.filter((row) => row.seen === seen).map((row) => ({ id: row.id, name: `${row.firstName} ${row.lastName}` }));
+      return { seen: list(true), notSeen: list(false) };
+    });
+  }
   async remove(actor: Actor, groupId: string, id: string) {
     const deleted = await this.db.$transaction(async (tx) => {
       await this.access.group(tx, actor, groupId);
@@ -118,6 +146,8 @@ export class MessagesService {
 export class MessagesController {
   constructor(private messages: MessagesService) {}
   @Post(":id/report") report(@CurrentUser() actor: Actor, @Param("groupId", ParseUUIDPipe) groupId: string, @Param("id", ParseUUIDPipe) id: string, @Body() dto: MessageReportDto) { return this.messages.report(actor, groupId, id, dto.reason); }
+  @Post("seen") seen(@CurrentUser() actor: Actor, @Param("groupId", ParseUUIDPipe) groupId: string) { return this.messages.seen(actor, groupId); }
+  @Admin() @Get(":id/views") views(@CurrentUser() actor: Actor, @Param("groupId", ParseUUIDPipe) groupId: string, @Param("id", ParseUUIDPipe) id: string) { return this.messages.views(actor, groupId, id); }
   @Delete(":id") remove(
     @CurrentUser() actor: Actor,
     @Param("groupId", ParseUUIDPipe) groupId: string,

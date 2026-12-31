@@ -31,21 +31,26 @@ const post = (path: string, status: string) => api.request(path, { method: "POST
 export function SessionsScreen() {
   const [data, setData] = useState<Page | null>(null);
   const [busy, setBusy] = useState(false);
+  const [date, setDate] = useState("");
   const load = useCallback(async (cursor?: string) => {
     setBusy(true);
     await attempt(async () => {
-      const page = await api.request<Page>(`/admin/sessions?limit=20${cursor ? `&cursor=${cursor}` : ""}`);
+      const page = await api.request<Page>(`/admin/sessions?limit=20${date ? `&date=${date}` : ""}${cursor ? `&cursor=${cursor}` : ""}`);
       setData(previous => cursor && previous ? { ...page, items: [...previous.items, ...page.items] } : page);
     });
     setBusy(false);
-  }, []);
+  }, [date]);
   useEffect(() => { const first = setTimeout(() => void load(), 0); return () => clearTimeout(first); }, [load]);
 
   return <div className="account-page">
     <h1>Séances et QR</h1>
+    <div className={`${styles.card} ${styles.actions}`}>
+      <label>Filtrer par date<input type="date" value={date} onChange={event => { setData(null); setDate(event.target.value); }} /></label>
+      {date && <Button variant="secondary" onClick={() => { setData(null); setDate(""); }}>Toutes les dates</Button>}
+    </div>
     <section className={styles.card} aria-label="Historique des séances">
       {!data && <p role="status" className="muted">Chargement…</p>}
-      {data && !data.items.length && <p className="muted">Aucune séance.</p>}
+      {data && !data.items.length && <p className="muted">{date ? "Aucune séance à cette date." : "Aucune séance."}</p>}
       {data?.items.map(row => <div key={row.optionId} className={styles.row}>
         <span><strong>{row.title}</strong>{states[row.state] && <em> · {states[row.state]}</em>}<br />{sessionDate(row.startsAt)}<br /><span className="muted">{row.group} · {sessionCounts(row)}</span></span>
         <Link className="btn btn-secondary" href={`/admin/sessions/${row.optionId}`}>Voir plus</Link>
